@@ -1,0 +1,17 @@
+# NaafaHisab — Revenue-First Web Analytics
+
+> NaafaHisab helps solo founders, indie hackers, SaaS teams, and AI agents answer one question: "Which marketing channels bring paying customers?"
+
+## Key URLs
+- Landing page: /
+- Live Interactive Demo: /demo
+- Pricing: /pricing
+- Documentation & API Reference: /docs
+- AI Crawler Directory: /crawlers
+- Changelog: /changelog
+
+## Core Capabilities
+- Lightweight <5KB tracking script (cookie-based and cookieless modes)
+- Revenue attribution linking Stripe, LemonSqueezy, Polar, and Shopify payments to first/last touch traffic sources
+- Custom goals, multi-step funnels, visitor journeys, and automated opportunity insights
+- Full REST API, Node CLI (`naafahisab`), and MCP Server for AI agents (Cursor, Claude Code, Codex, ChatGPT, Gemini, Grok)
