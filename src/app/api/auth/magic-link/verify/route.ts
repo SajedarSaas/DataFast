@@ -32,7 +32,11 @@ export async function GET(req: NextRequest) {
 
   const referral = req.cookies.get("nh_ref")?.value || null;
   const user = upsertAuthUser(row.email, undefined, "magic_link", referral);
-  const sessionToken = signSessionToken(user.id);
+  const sessionToken = signSessionToken(user.id, {
+    email: user.email,
+    name: user.name,
+    provider: "magic_link",
+  });
 
   const res = NextResponse.redirect(`${appUrl}/dashboard`);
   res.cookies.set(SESSION_COOKIE_NAME, sessionToken, {

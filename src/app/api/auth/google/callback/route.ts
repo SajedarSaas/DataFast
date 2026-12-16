@@ -54,12 +54,17 @@ export async function GET(req: NextRequest) {
 
     const referral = req.cookies.get("nh_ref")?.value || null;
     const user = upsertAuthUser(profile.email, profile.name, "google", referral);
-    const sessionToken = signSessionToken(user.id);
+    const sessionToken = signSessionToken(user.id, {
+      email: user.email,
+      name: user.name,
+      provider: "google",
+    });
 
     const res = NextResponse.redirect(`${appUrl}/dashboard`);
     res.cookies.delete("nh_oauth_state");
     res.cookies.set(SESSION_COOKIE_NAME, sessionToken, {
       httpOnly: true,
+      secure: appUrl.startsWith("https://"),
       sameSite: "lax",
       path: "/",
       maxAge: 60 * 60 * 24 * 30,

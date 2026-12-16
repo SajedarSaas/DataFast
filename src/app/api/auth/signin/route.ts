@@ -11,7 +11,11 @@ export async function POST(req: NextRequest) {
     mode === "google" ? "google" : mode === "magic_link" ? "magic_link" : "demo"
   );
 
-  const token = signSessionToken(user.id);
+  const token = signSessionToken(user.id, {
+    email: user.email,
+    name: user.name,
+    provider: user.auth_provider,
+  });
   const res = NextResponse.json({ ok: true, user });
   res.cookies.set(SESSION_COOKIE_NAME, token, {
     httpOnly: true,

@@ -15,13 +15,25 @@ export function hashApiKey(rawKey: string): string {
   return crypto.createHash("sha256").update(rawKey).digest("hex");
 }
 
-export function signSessionToken(userId: string): string {
-  const payload = Buffer.from(JSON.stringify({ uid: userId, iat: Date.now() })).toString("base64url");
+export interface SessionPayload {
+  uid: string;
+  email?: string;
+  name?: string;
+  provider?: "google" | "magic_link" | "demo";
+}
+
+export function signSessionToken(
+  userId: string,
+  meta?: { email?: string; name?: string; provider?: "google" | "magic_link" | "demo" }
+): string {
+  const payload = Buffer.from(
+    JSON.stringify({ uid: userId, email: meta?.email, name: meta?.name, provider: meta?.provider, iat: Date.now() })
+  ).toString("base64url");
   const sig = crypto.createHmac("sha256", getSecret()).update(payload).digest("base64url");
   return `${payload}.${sig}`;
 }
 
-export function verifySessionToken(token: string): { uid: string } | null {
+export function verifySessionToken(token: string): SessionPayload | null {
   const parts = token.split(".");
   if (parts.length !== 2) return null;
   const [payload, sig] = parts;
@@ -30,7 +42,14 @@ export function verifySessionToken(token: string): { uid: string } | null {
   if (!crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return null;
   try {
     const parsed = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
-    if (typeof parsed.uid === "string") return { uid: parsed.uid };
+    if (typeof parsed.uid === "string") {
+      return {
+        uid: parsed.uid,
+        email: typeof parsed.email === "string" ? parsed.email : undefined,
+        name: typeof parsed.name === "string" ? parsed.name : undefined,
+        provider: parsed.provider,
+      };
+    }
     return null;
   } catch {
     return null;
@@ -77,7 +96,11 @@ export async function getSessionUser(req?: NextRequest): Promise<User | null> {
   const verified = verifySessionToken(token);
   if (!verified) return null;
 
-  const user = db.prepare("SELECT * FROM users WHERE id = ?").get(verified.uid) as User | undefined;
+  let user = db.prepare("SELECT * FROM users WHERE id = ?").get(verified.uid) as User | undefined;
+  if (!user && verified.email) {
+    // Re-hydrate user in this serverless instance's /tmp SQLite from the verified signed cookie
+    user = upsertAuthUser(verified.email, verified.name, verified.provider || "google");
+  }
   return user ?? null;
 }
 
