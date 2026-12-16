@@ -14,6 +14,9 @@ function getDbPath(): string {
       ? configured
       : path.join(process.cwd(), configured);
   }
+  if (process.env.VERCEL === "1") {
+    return "/tmp/naafahisab.db";
+  }
   return path.join(process.cwd(), "data", "naafahisab.db");
 }
 
