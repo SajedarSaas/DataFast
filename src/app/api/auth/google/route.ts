@@ -1,9 +1,10 @@
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
+import { getRequestOrigin } from "@/lib/auth";
 
 export async function GET(req: NextRequest) {
   const clientId = process.env.GOOGLE_CLIENT_ID;
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL || new URL(req.url).origin;
+  const appUrl = getRequestOrigin(req);
 
   // If Google OAuth credentials are not configured yet, open the local dev Google chooser
   if (!clientId || !process.env.GOOGLE_CLIENT_SECRET) {

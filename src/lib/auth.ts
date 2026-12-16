@@ -126,4 +126,17 @@ export function upsertAuthUser(
   return db.prepare("SELECT * FROM users WHERE id = ?").get(uid) as unknown as User;
 }
 
+export function getRequestOrigin(req: NextRequest): string {
+  const fwdHost = req.headers.get("x-forwarded-host");
+  const fwdProto = req.headers.get("x-forwarded-proto") || "https";
+  if (fwdHost) {
+    return `${fwdProto}://${fwdHost}`.replace(/\/$/, "");
+  }
+  const configured = process.env.NEXT_PUBLIC_APP_URL;
+  if (configured) {
+    return configured.replace(/\/$/, "");
+  }
+  return new URL(req.url).origin.replace(/\/$/, "");
+}
+
 export const SESSION_COOKIE_NAME = SESSION_COOKIE;

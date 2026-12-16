@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { SESSION_COOKIE_NAME, signSessionToken, upsertAuthUser } from "@/lib/auth";
+import { getRequestOrigin, SESSION_COOKIE_NAME, signSessionToken, upsertAuthUser } from "@/lib/auth";
 
 export async function GET(req: NextRequest) {
   const url = new URL(req.url);
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL || url.origin;
+  const appUrl = getRequestOrigin(req);
   const googleError = url.searchParams.get("error");
   if (googleError) {
     return NextResponse.redirect(`${appUrl}/signin?error=${encodeURIComponent(googleError)}`);
