@@ -292,50 +292,52 @@ export async function getBreakdown(filter: AnalyticsFilter, dimension: Breakdown
   };
   const col = colMap[dimension] ?? "source";
 
-  const rows = await queryAll<{
-    key_name: string;
-    visitors: number | string;
-    sessions: number | string;
-    pageviews: number | string;
-    revenue: number | string;
-  }>(
-    `SELECT
-       COALESCE(NULLIF(s.${col}, ''), '(none)') as key_name,
-       COUNT(DISTINCT s.visitor_id) as visitors,
-       COUNT(*) as sessions,
-       COALESCE(SUM(s.pageviews), 0) as pageviews,
-       COALESCE((
-         SELECT SUM(CASE WHEN p.type != 'refund' THEN p.amount ELSE -p.amount END)
-         FROM payments p
-         WHERE p.website_id = ?
-           AND p.timestamp >= ?
-           AND p.timestamp <= ?
-           AND p.visitor_id IN (
-             SELECT DISTINCT s2.visitor_id FROM sessions s2
-             WHERE s2.website_id = ? AND s2.started_at >= ? AND s2.started_at <= ?
-               AND COALESCE(NULLIF(s2.${col}, ''), '(none)') = COALESCE(NULLIF(s.${col}, ''), '(none)')
-           )
-       ), 0) as revenue
-     FROM sessions s
-     WHERE ${sw.sql.replace(/\b(website_id|started_at|source|country|device|entry_page|campaign)\b/g, "s.$1")}
-     GROUP BY COALESCE(NULLIF(s.${col}, ''), '(none)')
-     ORDER BY visitors DESC
-     LIMIT ?`,
-    [
-      filter.websiteId,
-      start.toISOString(),
-      end.toISOString(),
-      filter.websiteId,
-      start.toISOString(),
-      end.toISOString(),
-      ...sw.params,
-      limit,
-    ]
-  );
+  const startIso = start.toISOString();
+  const endIso = end.toISOString();
+
+  const [rows, revRows] = await Promise.all([
+    queryAll<{
+      key_name: string;
+      visitors: number | string;
+      sessions: number | string;
+      pageviews: number | string;
+    }>(
+      `SELECT
+         COALESCE(NULLIF(${col}, ''), '(none)') as key_name,
+         COUNT(DISTINCT visitor_id) as visitors,
+         COUNT(*) as sessions,
+         COALESCE(SUM(pageviews), 0) as pageviews
+       FROM sessions
+       WHERE ${sw.sql}
+       GROUP BY COALESCE(NULLIF(${col}, ''), '(none)')
+       ORDER BY visitors DESC
+       LIMIT ?`,
+      [...sw.params, limit]
+    ),
+    queryAll<{ key_name: string; revenue: number | string }>(
+      `SELECT
+         COALESCE(NULLIF(s.${col}, ''), '(none)') as key_name,
+         COALESCE(SUM(CASE WHEN p.type != 'refund' THEN p.amount ELSE -p.amount END), 0) as revenue
+       FROM payments p
+       JOIN (
+         SELECT DISTINCT visitor_id, ${col}
+         FROM sessions
+         WHERE ${sw.sql}
+       ) s ON p.visitor_id = s.visitor_id
+       WHERE p.website_id = ? AND p.timestamp >= ? AND p.timestamp <= ?
+       GROUP BY COALESCE(NULLIF(s.${col}, ''), '(none)')`,
+      [...sw.params, filter.websiteId, startIso, endIso]
+    ),
+  ]);
+
+  const revMap = new Map<string, number>();
+  for (const rv of revRows) {
+    revMap.set(rv.key_name, Number(Number(rv.revenue || 0).toFixed(2)));
+  }
 
   return rows.map((r) => {
     const visitors = Number(r.visitors || 0);
-    const revenue = Number(Number(r.revenue || 0).toFixed(2));
+    const revenue = revMap.get(r.key_name) ?? 0;
     return {
       name: r.key_name,
       visitors,
