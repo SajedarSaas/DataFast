@@ -54,7 +54,7 @@ export async function POST(req: NextRequest) {
     "SELECT COUNT(*) as cnt FROM websites WHERE user_id = ?",
     [user.id]
   );
-  const maxAllowed = user.plan === "growth" ? 30 : 1;
+  const maxAllowed = user.plan === "growth" ? 30 : user.subscription_status === "trialing" ? 5 : 1;
   if (Number(countRow?.cnt || 0) >= maxAllowed) {
     return NextResponse.json(
       { error: `Plan limit reached (${maxAllowed} website(s) on ${user.plan} plan)` },

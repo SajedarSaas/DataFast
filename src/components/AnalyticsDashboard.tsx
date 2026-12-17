@@ -165,6 +165,7 @@ export function AnalyticsDashboard({
   const [showAddSite, setShowAddSite] = useState(false);
   const [newSiteName, setNewSiteName] = useState("");
   const [newSiteDomain, setNewSiteDomain] = useState("");
+  const [addSiteError, setAddSiteError] = useState("");
   const [apiKeys, setApiKeys] = useState<{ id: string; name: string; key_prefix: string; last_used: string | null }[]>([]);
   const [newRawKey, setNewRawKey] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -448,6 +449,7 @@ export function AnalyticsDashboard({
 
   const handleCreateWebsite = async (e: React.FormEvent) => {
     e.preventDefault();
+    setAddSiteError("");
     const res = await fetch("/api/v1/websites", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -463,6 +465,9 @@ export function AnalyticsDashboard({
         setWebsites(listRes.websites);
         setWebsiteId(created.id);
       }
+    } else {
+      const errData = await res.json().catch(() => ({}));
+      setAddSiteError(errData.error || "Unable to create website.");
     }
   };
 
@@ -1780,6 +1785,11 @@ export function AnalyticsDashboard({
                   className="mt-1 w-full rounded-xl border border-gray-300 px-3 py-2 text-sm dark:border-gray-700 dark:bg-gray-900"
                 />
               </div>
+              {addSiteError && (
+                <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+                  {addSiteError}
+                </p>
+              )}
             </div>
             <div className="mt-6 flex justify-end gap-2">
               <button
