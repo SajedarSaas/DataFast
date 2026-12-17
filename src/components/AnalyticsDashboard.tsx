@@ -749,7 +749,7 @@ export function AnalyticsDashboard({
                   series.map((pt) => {
                     const hPct = Math.max(6, Math.round((pt.visitors / maxVis) * 100));
                     return (
-                      <div key={pt.label} className="group relative flex h-full min-w-[18px] flex-1 flex-col items-center justify-end">
+                      <div key={pt.label} className="group relative flex h-full min-w-[18px] max-w-[42px] flex-1 flex-col items-center justify-end">
                         <div className="pointer-events-none absolute -top-10 z-10 hidden rounded-md bg-gray-900 px-2 py-1 text-[10px] whitespace-nowrap text-white shadow-md group-hover:block">
                           {pt.label}: {pt.visitors} vis • ${pt.revenue}
                         </div>
