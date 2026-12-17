@@ -717,23 +717,48 @@ export function AnalyticsDashboard({
               </div>
 
               <div className="mt-6 flex h-52 items-end gap-1.5 overflow-x-auto pb-2">
-                {series.map((pt) => {
-                  const hPct = Math.max(6, Math.round((pt.visitors / maxVis) * 100));
-                  return (
-                    <div key={pt.label} className="group relative flex h-full min-w-[18px] flex-1 flex-col items-center justify-end">
-                      <div className="pointer-events-none absolute -top-10 z-10 hidden rounded-md bg-gray-900 px-2 py-1 text-[10px] whitespace-nowrap text-white shadow-md group-hover:block">
-                        {pt.label}: {pt.visitors} vis • ${pt.revenue}
-                      </div>
-                      <div
-                        style={{ height: `${hPct}%` }}
-                        className="w-full rounded-t-md bg-[#e78468]/35 transition group-hover:bg-[#e16540]"
-                      />
-                      {pt.revenue > 0 && (
-                        <span className="mt-1 h-1.5 w-1.5 rounded-full bg-[#e16540]" />
-                      )}
+                {series.length === 0 ? (
+                  <div className="flex h-full w-full flex-col items-center justify-center rounded-xl border border-dashed border-gray-200 bg-gray-50/50 text-center dark:border-gray-800 dark:bg-gray-900/30">
+                    <p className="text-sm font-semibold text-gray-700 dark:text-gray-200">
+                      No traffic recorded yet for this period
+                    </p>
+                    <p className="mt-1 text-xs text-gray-500">
+                      Install your tracking script in Settings, or simulate live traffic below:
+                    </p>
+                    <div className="mt-3 flex gap-2">
+                      <button
+                        onClick={simulateTestEvent}
+                        className="rounded-lg bg-[#e16540] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#d25530]"
+                      >
+                        + Simulate Visit
+                      </button>
+                      <button
+                        onClick={simulatePayment}
+                        className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                      >
+                        + Simulate $79 Sale
+                      </button>
                     </div>
-                  );
-                })}
+                  </div>
+                ) : (
+                  series.map((pt) => {
+                    const hPct = Math.max(6, Math.round((pt.visitors / maxVis) * 100));
+                    return (
+                      <div key={pt.label} className="group relative flex h-full min-w-[18px] flex-1 flex-col items-center justify-end">
+                        <div className="pointer-events-none absolute -top-10 z-10 hidden rounded-md bg-gray-900 px-2 py-1 text-[10px] whitespace-nowrap text-white shadow-md group-hover:block">
+                          {pt.label}: {pt.visitors} vis • ${pt.revenue}
+                        </div>
+                        <div
+                          style={{ height: `${hPct}%` }}
+                          className="w-full rounded-t-md bg-[#e78468]/35 transition group-hover:bg-[#e16540]"
+                        />
+                        {pt.revenue > 0 && (
+                          <span className="mt-1 h-1.5 w-1.5 rounded-full bg-[#e16540]" />
+                        )}
+                      </div>
+                    );
+                  })
+                )}
               </div>
               <div className="mt-4 flex items-center justify-between border-t border-gray-100 pt-3 dark:border-gray-800">
                 <div className="flex flex-wrap items-center gap-2">
