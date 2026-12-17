@@ -736,23 +736,53 @@ export function AnalyticsDashboard({
                 })}
               </div>
               <div className="mt-4 flex items-center justify-between border-t border-gray-100 pt-3 dark:border-gray-800">
-                <button
-                  onClick={async () => {
-                    const res = await fetch("/api/v1/import/plausible", {
-                      method: "POST",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({ website_id: websiteId }),
-                    });
-                    const d = await res.json();
-                    if (res.ok) {
-                      setImportMsg(`Imported ${d.imported_sessions} historical sessions.`);
-                      await loadAnalytics();
-                    }
-                  }}
-                  className="rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold hover:bg-gray-50 dark:border-gray-700"
-                >
-                  Import Historical Plausible.io Data
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    onClick={async () => {
+                      const res = await fetch("/api/v1/import/plausible", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ website_id: websiteId }),
+                      });
+                      const d = await res.json();
+                      if (res.ok) {
+                        setImportMsg(`Imported ${d.imported_sessions} historical sessions.`);
+                        await loadAnalytics();
+                      }
+                    }}
+                    className="rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold hover:bg-gray-50 dark:border-gray-700"
+                  >
+                    Import Sample Plausible.io Data
+                  </button>
+                  <label className="cursor-pointer rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold hover:bg-gray-50 dark:border-gray-700">
+                    Upload Plausible CSV
+                    <input
+                      type="file"
+                      accept=".csv"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        const text = await file.text();
+                        const lines = text.split(/\r?\n/).filter(Boolean).slice(1, 51);
+                        const rows = lines.map((line) => {
+                          const [date, source, page, visitors] = line.split(",").map((c) => c.trim().replace(/^"|"$/g, ""));
+                          return { date, source: source || "Plausible CSV", page: page || "/", visitors: Number(visitors) || 1 };
+                        });
+                        const res = await fetch("/api/v1/import/plausible", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ website_id: websiteId, rows }),
+                        });
+                        const d = await res.json();
+                        if (res.ok) {
+                          setImportMsg(`Imported ${d.imported_sessions} CSV sessions.`);
+                          await loadAnalytics();
+                        }
+                      }}
+                    />
+                  </label>
+                </div>
                 {importMsg && <span className="text-xs text-emerald-600">{importMsg}</span>}
               </div>
             </div>
@@ -1359,23 +1389,53 @@ export function AnalyticsDashboard({
                 })}
               </div>
               <div className="mt-4 flex items-center justify-between border-t border-gray-100 pt-3 dark:border-gray-800">
-                <button
-                  onClick={async () => {
-                    const res = await fetch("/api/v1/import/plausible", {
-                      method: "POST",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({ website_id: websiteId }),
-                    });
-                    const d = await res.json();
-                    if (res.ok) {
-                      setImportMsg(`Imported ${d.imported_sessions} historical sessions.`);
-                      await loadAnalytics();
-                    }
-                  }}
-                  className="rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold hover:bg-gray-50 dark:border-gray-700"
-                >
-                  Import Historical Plausible.io Data
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    onClick={async () => {
+                      const res = await fetch("/api/v1/import/plausible", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ website_id: websiteId }),
+                      });
+                      const d = await res.json();
+                      if (res.ok) {
+                        setImportMsg(`Imported ${d.imported_sessions} historical sessions.`);
+                        await loadAnalytics();
+                      }
+                    }}
+                    className="rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold hover:bg-gray-50 dark:border-gray-700"
+                  >
+                    Import Sample Plausible.io Data
+                  </button>
+                  <label className="cursor-pointer rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold hover:bg-gray-50 dark:border-gray-700">
+                    Upload Plausible CSV
+                    <input
+                      type="file"
+                      accept=".csv"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        const text = await file.text();
+                        const lines = text.split(/\r?\n/).filter(Boolean).slice(1, 51);
+                        const rows = lines.map((line) => {
+                          const [date, source, page, visitors] = line.split(",").map((c) => c.trim().replace(/^"|"$/g, ""));
+                          return { date, source: source || "Plausible CSV", page: page || "/", visitors: Number(visitors) || 1 };
+                        });
+                        const res = await fetch("/api/v1/import/plausible", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ website_id: websiteId, rows }),
+                        });
+                        const d = await res.json();
+                        if (res.ok) {
+                          setImportMsg(`Imported ${d.imported_sessions} CSV sessions.`);
+                          await loadAnalytics();
+                        }
+                      }}
+                    />
+                  </label>
+                </div>
                 {importMsg && <span className="text-xs text-emerald-600">{importMsg}</span>}
               </div>
             </div>

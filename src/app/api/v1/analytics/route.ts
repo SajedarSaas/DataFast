@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
 import { queryOne } from "@/lib/db";
 import { ensureSeeded } from "@/lib/seed";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { checkRateLimitAsync } from "@/lib/rate-limit";
 import {
   getOverviewMetrics,
   getTimeSeries,
@@ -16,7 +16,7 @@ import {
 
 export async function GET(req: NextRequest) {
   const clientIp = req.headers.get("x-forwarded-for") || "local";
-  const rl = checkRateLimit(`analytics:${clientIp}`, 120, 60_000);
+  const rl = await checkRateLimitAsync(`analytics:${clientIp}`, 120, 60_000);
   if (!rl.allowed) {
     return NextResponse.json({ error: "Rate limit exceeded" }, { status: 429 });
   }

@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { execute, queryOne } from "@/lib/db";
 import { ensureSeeded } from "@/lib/seed";
+import { checkRateLimitAsync } from "@/lib/rate-limit";
 
 const AI_BOT_PATTERNS = [
   "GPTBot",
@@ -107,6 +108,12 @@ export async function POST(req: NextRequest) {
 
     if (!website_id) {
       return NextResponse.json({ error: "website_id is required" }, { status: 400 });
+    }
+
+    const reqIp = (req.headers.get("x-forwarded-for") || "local").split(",")[0].trim();
+    const rl = await checkRateLimitAsync(`collect:${website_id}:${reqIp}`, 300, 60_000);
+    if (!rl.allowed) {
+      return NextResponse.json({ error: "Rate limit exceeded" }, { status: 429 });
     }
 
     const website = await queryOne<{
