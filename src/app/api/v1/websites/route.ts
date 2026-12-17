@@ -16,7 +16,7 @@ export async function GET(req: NextRequest) {
     [user.id]
   );
 
-  const websites = rows.map((w) => ({
+  const formatSite = (w: Record<string, unknown>) => ({
     ...w,
     allowed_hostnames: JSON.parse((w.allowed_hostnames as string) || "[]"),
     excluded_ips: JSON.parse((w.excluded_ips as string) || "[]"),
@@ -24,7 +24,27 @@ export async function GET(req: NextRequest) {
     pinned_periods: JSON.parse((w.pinned_periods as string) || '["7d","30d"]'),
     share_realtime: Boolean(w.share_realtime),
     share_insights: Boolean(w.share_insights),
-  }));
+  });
+
+  const websites = rows.map(formatSite);
+
+  // Include ws_demo in the switcher for non-demo users so Google & Magic Link users
+  // immediately see the full Visitors & Attributed Revenue chart alongside their own site.
+  if (user.id !== "usr_demo") {
+    const demoRow = await queryOne<Record<string, unknown>>("SELECT * FROM websites WHERE id = 'ws_demo'");
+    if (demoRow) {
+      const hasOwnEvents = await queryOne<{ cnt: number | string }>(
+        "SELECT COUNT(*) as cnt FROM events e JOIN websites w ON e.website_id = w.id WHERE w.user_id = ?",
+        [user.id]
+      );
+      const demoSite = formatSite(demoRow);
+      if (Number(hasOwnEvents?.cnt || 0) === 0) {
+        websites.unshift(demoSite);
+      } else {
+        websites.push(demoSite);
+      }
+    }
+  }
 
   return NextResponse.json({ websites });
 }
