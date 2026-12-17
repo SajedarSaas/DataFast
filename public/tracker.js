@@ -11,6 +11,10 @@
   var apiUrl = script.getAttribute("data-api-url") || new URL(script.src).origin + "/api/collect";
   var cookieless = script.getAttribute("data-cookieless") === "true";
   var respectDnt = script.getAttribute("data-respect-dnt") !== "false";
+  var allowedDomains = (script.getAttribute("data-allowed-domains") || "")
+    .split(",")
+    .map(function (d) { return d.trim().toLowerCase(); })
+    .filter(Boolean);
 
   if (respectDnt && (navigator.doNotTrack === "1" || window.doNotTrack === "1")) {
     return;
@@ -128,6 +132,21 @@
   track.identify = function (userId, traits) {
     send("identify", "identify", Object.assign({ user_id: userId }, traits || {}));
   };
+
+  // Cross-domain visitor ID propagation (FR-3.8)
+  if (allowedDomains.length > 0 && !cookieless) {
+    document.addEventListener("click", function (ev) {
+      var el = ev.target && ev.target.closest ? ev.target.closest("a") : null;
+      if (!el || !el.href) return;
+      try {
+        var u = new URL(el.href);
+        if (u.hostname !== window.location.hostname && allowedDomains.indexOf(u.hostname.toLowerCase()) !== -1) {
+          u.searchParams.set("_nh_vid", getVisitorId());
+          el.href = u.toString();
+        }
+      } catch (e) {}
+    });
+  }
 
   window.naafahisab = track;
   window.datafast = track;

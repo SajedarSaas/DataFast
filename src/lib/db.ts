@@ -1,11 +1,42 @@
-import { DatabaseSync } from "node:sqlite";
+import { DatabaseSync, type SQLInputValue } from "node:sqlite";
+import { Pool, type PoolClient } from "@neondatabase/serverless";
 import fs from "node:fs";
 import path from "node:path";
 
 const globalForDb = globalThis as unknown as {
-  __naafaDb?: DatabaseSync;
-  __naafaSeeded?: boolean;
+  __naafaSqlite?: DatabaseSync;
+  __naafaPgPool?: Pool;
+  __naafaPgReady?: Promise<void>;
 };
+
+export function isPostgres(): boolean {
+  return Boolean(process.env.DATABASE_URL);
+}
+
+function toPgSql(sql: string): string {
+  let idx = 0;
+  let inSingleQuote = false;
+  let out = "";
+  for (let i = 0; i < sql.length; i++) {
+    const ch = sql[i];
+    if (ch === "'" && sql[i - 1] !== "\\") {
+      inSingleQuote = !inSingleQuote;
+      out += ch;
+    } else if (ch === "?" && !inSingleQuote) {
+      idx += 1;
+      out += `$${idx}`;
+    } else {
+      out += ch;
+    }
+  }
+  return out;
+}
+
+function normalizeParam(p: unknown): SQLInputValue {
+  if (p === undefined || p === null) return null;
+  if (typeof p === "boolean") return p ? 1 : 0;
+  return p as SQLInputValue;
+}
 
 function getDbPath(): string {
   const configured = process.env.NAAFAHISAB_DB_PATH;
@@ -20,7 +51,7 @@ function getDbPath(): string {
   return path.join(process.cwd(), "data", "naafahisab.db");
 }
 
-function initSchema(db: DatabaseSync) {
+function initSqliteSchema(db: DatabaseSync) {
   db.exec(`
     PRAGMA journal_mode = WAL;
     PRAGMA foreign_keys = ON;
@@ -34,6 +65,11 @@ function initSchema(db: DatabaseSync) {
       plan TEXT NOT NULL DEFAULT 'growth',
       billing_interval TEXT NOT NULL DEFAULT 'monthly',
       event_limit INTEGER NOT NULL DEFAULT 100000,
+      events_used_month INTEGER NOT NULL DEFAULT 0,
+      stripe_customer_id TEXT,
+      stripe_subscription_id TEXT,
+      subscription_status TEXT NOT NULL DEFAULT 'trialing',
+      referral_code TEXT,
       trial_ends_at TEXT NOT NULL,
       created_at TEXT NOT NULL
     );
@@ -83,9 +119,9 @@ function initSchema(db: DatabaseSync) {
       identified_user_id TEXT,
       identified_name TEXT,
       identified_email TEXT,
-      country TEXT NOT NULL DEFAULT 'United States',
-      region TEXT NOT NULL DEFAULT 'California',
-      city TEXT NOT NULL DEFAULT 'San Francisco',
+      country TEXT NOT NULL DEFAULT 'Unknown',
+      region TEXT NOT NULL DEFAULT 'Unknown',
+      city TEXT NOT NULL DEFAULT 'Unknown',
       device TEXT NOT NULL DEFAULT 'Desktop',
       browser TEXT NOT NULL DEFAULT 'Chrome',
       os TEXT NOT NULL DEFAULT 'macOS',
@@ -110,9 +146,9 @@ function initSchema(db: DatabaseSync) {
       device TEXT NOT NULL DEFAULT 'Desktop',
       browser TEXT NOT NULL DEFAULT 'Chrome',
       os TEXT NOT NULL DEFAULT 'macOS',
-      country TEXT NOT NULL DEFAULT 'United States',
-      region TEXT NOT NULL DEFAULT 'California',
-      city TEXT NOT NULL DEFAULT 'San Francisco',
+      country TEXT NOT NULL DEFAULT 'Unknown',
+      region TEXT NOT NULL DEFAULT 'Unknown',
+      city TEXT NOT NULL DEFAULT 'Unknown',
       pageviews INTEGER NOT NULL DEFAULT 1,
       duration_seconds INTEGER NOT NULL DEFAULT 0,
       bounced INTEGER NOT NULL DEFAULT 0,
@@ -232,31 +268,103 @@ function initSchema(db: DatabaseSync) {
     CREATE INDEX IF NOT EXISTS idx_payments_website_ts ON payments(website_id, timestamp);
     CREATE INDEX IF NOT EXISTS idx_visitors_website ON visitors(website_id);
   `);
-
-  // Safe column migrations for existing databases
-  const userCols = db.prepare("PRAGMA table_info(users)").all() as { name: string }[];
-  const existingCols = new Set(userCols.map((c) => c.name));
-  const migrations: [string, string][] = [
-    ["events_used_month", "INTEGER NOT NULL DEFAULT 0"],
-    ["stripe_customer_id", "TEXT"],
-    ["stripe_subscription_id", "TEXT"],
-    ["subscription_status", "TEXT NOT NULL DEFAULT 'trialing'"],
-    ["referral_code", "TEXT"],
-  ];
-  for (const [col, def] of migrations) {
-    if (!existingCols.has(col)) {
-      db.exec(`ALTER TABLE users ADD COLUMN ${col} ${def}`);
-    }
-  }
 }
 
-export function getDb(): DatabaseSync {
-  if (!globalForDb.__naafaDb) {
+function getSqlite(): DatabaseSync {
+  if (!globalForDb.__naafaSqlite) {
     const dbPath = getDbPath();
     fs.mkdirSync(path.dirname(dbPath), { recursive: true });
     const db = new DatabaseSync(dbPath);
-    initSchema(db);
-    globalForDb.__naafaDb = db;
+    initSqliteSchema(db);
+    globalForDb.__naafaSqlite = db;
   }
-  return globalForDb.__naafaDb;
+  return globalForDb.__naafaSqlite;
+}
+
+function getPgPool(): Pool {
+  if (!globalForDb.__naafaPgPool) {
+    globalForDb.__naafaPgPool = new Pool({ connectionString: process.env.DATABASE_URL });
+  }
+  return globalForDb.__naafaPgPool;
+}
+
+export interface DbRunner {
+  queryAll<T = Record<string, unknown>>(sql: string, params?: unknown[]): Promise<T[]>;
+  queryOne<T = Record<string, unknown>>(sql: string, params?: unknown[]): Promise<T | undefined>;
+  execute(sql: string, params?: unknown[]): Promise<void>;
+}
+
+function createPgRunner(client: Pool | PoolClient): DbRunner {
+  return {
+    async queryAll<T = Record<string, unknown>>(sql: string, params: unknown[] = []): Promise<T[]> {
+      const res = await client.query(toPgSql(sql), params);
+      return res.rows as T[];
+    },
+    async queryOne<T = Record<string, unknown>>(sql: string, params: unknown[] = []): Promise<T | undefined> {
+      const res = await client.query(toPgSql(sql), params);
+      return res.rows[0] as T | undefined;
+    },
+    async execute(sql: string, params: unknown[] = []): Promise<void> {
+      await client.query(toPgSql(sql), params);
+    },
+  };
+}
+
+function createSqliteRunner(db: DatabaseSync): DbRunner {
+  return {
+    async queryAll<T = Record<string, unknown>>(sql: string, params: unknown[] = []): Promise<T[]> {
+      return db.prepare(sql).all(...params.map(normalizeParam)) as T[];
+    },
+    async queryOne<T = Record<string, unknown>>(sql: string, params: unknown[] = []): Promise<T | undefined> {
+      return db.prepare(sql).get(...params.map(normalizeParam)) as T | undefined;
+    },
+    async execute(sql: string, params: unknown[] = []): Promise<void> {
+      db.prepare(sql).run(...params.map(normalizeParam));
+    },
+  };
+}
+
+export async function queryAll<T = Record<string, unknown>>(sql: string, params: unknown[] = []): Promise<T[]> {
+  if (isPostgres()) return createPgRunner(getPgPool()).queryAll<T>(sql, params);
+  return createSqliteRunner(getSqlite()).queryAll<T>(sql, params);
+}
+
+export async function queryOne<T = Record<string, unknown>>(
+  sql: string,
+  params: unknown[] = []
+): Promise<T | undefined> {
+  if (isPostgres()) return createPgRunner(getPgPool()).queryOne<T>(sql, params);
+  return createSqliteRunner(getSqlite()).queryOne<T>(sql, params);
+}
+
+export async function execute(sql: string, params: unknown[] = []): Promise<void> {
+  if (isPostgres()) return createPgRunner(getPgPool()).execute(sql, params);
+  return createSqliteRunner(getSqlite()).execute(sql, params);
+}
+
+export async function withTransaction(fn: (tx: DbRunner) => Promise<void>): Promise<void> {
+  if (isPostgres()) {
+    const client = await getPgPool().connect();
+    try {
+      await client.query("BEGIN");
+      await fn(createPgRunner(client));
+      await client.query("COMMIT");
+    } catch (err) {
+      await client.query("ROLLBACK");
+      throw err;
+    } finally {
+      client.release();
+    }
+    return;
+  }
+
+  const db = getSqlite();
+  db.exec("BEGIN");
+  try {
+    await fn(createSqliteRunner(db));
+    db.exec("COMMIT");
+  } catch (err) {
+    db.exec("ROLLBACK");
+    throw err;
+  }
 }

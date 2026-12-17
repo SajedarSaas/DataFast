@@ -1,21 +1,20 @@
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { getDb } from "@/lib/db";
+import { execute, queryAll, queryOne } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import { ensureSeeded } from "@/lib/seed";
 
 export async function GET(req: NextRequest) {
-  ensureSeeded();
+  await ensureSeeded();
   const user = await getSessionUser(req);
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const db = getDb();
-  const rows = db.prepare("SELECT * FROM websites WHERE user_id = ? ORDER BY created_at ASC").all(user.id) as Record<
-    string,
-    unknown
-  >[];
+  const rows = await queryAll<Record<string, unknown>>(
+    "SELECT * FROM websites WHERE user_id = ? ORDER BY created_at ASC",
+    [user.id]
+  );
 
   const websites = rows.map((w) => ({
     ...w,
@@ -31,7 +30,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  ensureSeeded();
+  await ensureSeeded();
   const user = await getSessionUser(req);
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -51,12 +50,12 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "name and domain are required" }, { status: 400 });
   }
 
-  const db = getDb();
-  const countRow = db.prepare("SELECT COUNT(*) as cnt FROM websites WHERE user_id = ?").get(user.id) as {
-    cnt: number;
-  };
+  const countRow = await queryOne<{ cnt: number | string }>(
+    "SELECT COUNT(*) as cnt FROM websites WHERE user_id = ?",
+    [user.id]
+  );
   const maxAllowed = user.plan === "growth" ? 30 : 1;
-  if (countRow.cnt >= maxAllowed) {
+  if (Number(countRow?.cnt || 0) >= maxAllowed) {
     return NextResponse.json(
       { error: `Plan limit reached (${maxAllowed} website(s) on ${user.plan} plan)` },
       { status: 403 }
@@ -68,16 +67,17 @@ export async function POST(req: NextRequest) {
   const nowIso = new Date().toISOString();
   const hostnames = allowed_hostnames.length > 0 ? allowed_hostnames : [domain];
 
-  db.prepare(
+  await execute(
     `INSERT INTO websites (id, user_id, name, domain, allowed_hostnames, timezone, currency, script_type, share_id, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  ).run(id, user.id, name, domain, JSON.stringify(hostnames), timezone, currency, script_type, shareId, nowIso);
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [id, user.id, name, domain, JSON.stringify(hostnames), timezone, currency, script_type, shareId, nowIso]
+  );
 
   return NextResponse.json({ ok: true, id, share_id: shareId }, { status: 201 });
 }
 
 export async function PATCH(req: NextRequest) {
-  ensureSeeded();
+  await ensureSeeded();
   const user = await getSessionUser(req);
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -86,28 +86,45 @@ export async function PATCH(req: NextRequest) {
   const { id, pinned_periods, script_type, timezone, currency, widget_text, widget_color } = body;
   if (!id) return NextResponse.json({ error: "id required" }, { status: 400 });
 
-  const db = getDb();
-  const existing = db.prepare("SELECT * FROM websites WHERE id = ? AND user_id = ?").get(id, user.id);
+  const existing = await queryOne("SELECT * FROM websites WHERE id = ? AND user_id = ?", [id, user.id]);
   if (!existing) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   if (pinned_periods) {
-    db.prepare("UPDATE websites SET pinned_periods = ? WHERE id = ?").run(JSON.stringify(pinned_periods), id);
+    await execute("UPDATE websites SET pinned_periods = ? WHERE id = ?", [JSON.stringify(pinned_periods), id]);
   }
   if (script_type) {
-    db.prepare("UPDATE websites SET script_type = ? WHERE id = ?").run(script_type, id);
+    await execute("UPDATE websites SET script_type = ? WHERE id = ?", [script_type, id]);
   }
   if (timezone) {
-    db.prepare("UPDATE websites SET timezone = ? WHERE id = ?").run(timezone, id);
+    await execute("UPDATE websites SET timezone = ? WHERE id = ?", [timezone, id]);
   }
   if (currency) {
-    db.prepare("UPDATE websites SET currency = ? WHERE id = ?").run(currency, id);
+    await execute("UPDATE websites SET currency = ? WHERE id = ?", [currency, id]);
   }
   if (widget_text !== undefined) {
-    db.prepare("UPDATE websites SET widget_text = ? WHERE id = ?").run(widget_text, id);
+    await execute("UPDATE websites SET widget_text = ? WHERE id = ?", [widget_text, id]);
   }
   if (widget_color !== undefined) {
-    db.prepare("UPDATE websites SET widget_color = ? WHERE id = ?").run(widget_color, id);
+    await execute("UPDATE websites SET widget_color = ? WHERE id = ?", [widget_color, id]);
+  }
+  if (Array.isArray(body.excluded_ips)) {
+    await execute("UPDATE websites SET excluded_ips = ? WHERE id = ?", [JSON.stringify(body.excluded_ips), id]);
+  }
+  if (Array.isArray(body.excluded_pages)) {
+    await execute("UPDATE websites SET excluded_pages = ? WHERE id = ?", [JSON.stringify(body.excluded_pages), id]);
   }
 
+  return NextResponse.json({ ok: true });
+}
+
+export async function DELETE(req: NextRequest) {
+  await ensureSeeded();
+  const user = await getSessionUser(req);
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  const id = new URL(req.url).searchParams.get("id");
+  if (!id) return NextResponse.json({ error: "id required" }, { status: 400 });
+
+  await execute("DELETE FROM websites WHERE id = ? AND user_id = ?", [id, user.id]);
   return NextResponse.json({ ok: true });
 }

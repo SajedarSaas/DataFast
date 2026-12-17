@@ -1,11 +1,11 @@
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { getDb } from "@/lib/db";
+import { execute, queryOne } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import { ensureSeeded } from "@/lib/seed";
 
 export async function POST(req: NextRequest) {
-  ensureSeeded();
+  await ensureSeeded();
   const user = await getSessionUser(req);
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -28,22 +28,22 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "website_id and numeric amount are required" }, { status: 400 });
     }
 
-    const db = getDb();
     let attributedSource = "Direct";
     let attributedLanding = "/";
 
     if (visitor_id) {
-      const visitor = db
-        .prepare("SELECT first_source, first_landing_page FROM visitors WHERE id = ? AND website_id = ?")
-        .get(visitor_id, website_id) as { first_source: string; first_landing_page: string } | undefined;
+      const visitor = await queryOne<{ first_source: string; first_landing_page: string }>(
+        "SELECT first_source, first_landing_page FROM visitors WHERE id = ? AND website_id = ?",
+        [visitor_id, website_id]
+      );
       if (visitor) {
         attributedSource = visitor.first_source;
         attributedLanding = visitor.first_landing_page;
         if (type !== "refund") {
-          db.prepare("UPDATE visitors SET total_revenue = total_revenue + ?, likely_to_buy_score = 100 WHERE id = ?").run(
+          await execute("UPDATE visitors SET total_revenue = total_revenue + ?, likely_to_buy_score = 100 WHERE id = ?", [
             amount,
-            visitor_id
-          );
+            visitor_id,
+          ]);
         }
       }
     }
@@ -51,10 +51,11 @@ export async function POST(req: NextRequest) {
     const pid = `pay_${crypto.randomBytes(8).toString("hex")}`;
     const nowIso = new Date().toISOString();
 
-    db.prepare(
+    await execute(
       `INSERT INTO payments (id, website_id, visitor_id, processor, amount, currency, type, customer_id, customer_email, attributed_source, attributed_campaign, attributed_landing_page, timestamp)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?)`
-    ).run(pid, website_id, visitor_id, processor, amount, currency, type, customer_id, customer_email, attributedSource, attributedLanding, nowIso);
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?)`,
+      [pid, website_id, visitor_id, processor, amount, currency, type, customer_id, customer_email, attributedSource, attributedLanding, nowIso]
+    );
 
     return NextResponse.json({ ok: true, payment_id: pid, attributed_source: attributedSource }, { status: 201 });
   } catch {

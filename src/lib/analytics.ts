@@ -1,4 +1,4 @@
-import { getDb } from "./db";
+import { queryAll, queryOne } from "./db";
 import { ensureSeeded } from "./seed";
 
 export interface AnalyticsFilter {
@@ -25,7 +25,6 @@ export function getPeriodRange(period = "30d"): {
   if (period === "today") {
     const start = new Date(end);
     start.setHours(0, 0, 0, 0);
-    const diff = Math.max(end.getTime() - start.getTime(), 3600000);
     return {
       start,
       end,
@@ -106,82 +105,83 @@ function buildPaymentWhere(
   return { sql: clauses.join(" AND "), params };
 }
 
-export function getOverviewMetrics(filter: AnalyticsFilter) {
-  ensureSeeded();
-  const db = getDb();
+export async function getOverviewMetrics(filter: AnalyticsFilter) {
+  await ensureSeeded();
   const { start, end, prevStart, prevEnd } = getPeriodRange(filter.period);
 
-  const queryPeriod = (s: Date, e: Date) => {
+  const queryPeriod = async (s: Date, e: Date) => {
     const sw = buildSessionWhere(filter, s.toISOString(), e.toISOString());
-    const sess = db
-      .prepare(
-        `SELECT
-           COUNT(DISTINCT visitor_id) as visitors,
-           COUNT(*) as sessions,
-           COALESCE(SUM(pageviews), 0) as pageviews,
-           COALESCE(AVG(duration_seconds), 0) as avg_duration,
-           COALESCE(AVG(bounced) * 100, 0) as bounce_rate
-         FROM sessions WHERE ${sw.sql}`
-      )
-      .get(...sw.params) as {
-      visitors: number;
-      sessions: number;
-      pageviews: number;
-      avg_duration: number;
-      bounce_rate: number;
-    };
+    const sess = await queryOne<{
+      visitors: number | string;
+      sessions: number | string;
+      pageviews: number | string;
+      avg_duration: number | string;
+      bounce_rate: number | string;
+    }>(
+      `SELECT
+         COUNT(DISTINCT visitor_id) as visitors,
+         COUNT(*) as sessions,
+         COALESCE(SUM(pageviews), 0) as pageviews,
+         COALESCE(AVG(duration_seconds), 0) as avg_duration,
+         COALESCE(AVG(bounced) * 100, 0) as bounce_rate
+       FROM sessions WHERE ${sw.sql}`,
+      sw.params
+    );
 
     const pw = buildPaymentWhere(filter, s.toISOString(), e.toISOString());
-    const pay = db
-      .prepare(
-        `SELECT
-           COALESCE(SUM(CASE WHEN type != 'refund' THEN amount ELSE 0 END), 0) as revenue,
-           COALESCE(SUM(CASE WHEN type = 'refund' THEN amount ELSE 0 END), 0) as refunds,
-           COALESCE(SUM(CASE WHEN type = 'renewal' THEN amount ELSE 0 END), 0) as renewal_revenue,
-           COUNT(DISTINCT CASE WHEN type != 'refund' THEN visitor_id END) as paying_visitors,
-           COUNT(CASE WHEN type != 'refund' THEN 1 END) as payment_count
-         FROM payments WHERE ${pw.sql}`
-      )
-      .get(...pw.params) as {
-      revenue: number;
-      refunds: number;
-      renewal_revenue: number;
-      paying_visitors: number;
-      payment_count: number;
-    };
+    const pay = await queryOne<{
+      revenue: number | string;
+      refunds: number | string;
+      renewal_revenue: number | string;
+      paying_visitors: number | string;
+      payment_count: number | string;
+    }>(
+      `SELECT
+         COALESCE(SUM(CASE WHEN type != 'refund' THEN amount ELSE 0 END), 0) as revenue,
+         COALESCE(SUM(CASE WHEN type = 'refund' THEN amount ELSE 0 END), 0) as refunds,
+         COALESCE(SUM(CASE WHEN type = 'renewal' THEN amount ELSE 0 END), 0) as renewal_revenue,
+         COUNT(DISTINCT CASE WHEN type != 'refund' THEN visitor_id END) as paying_visitors,
+         COUNT(CASE WHEN type != 'refund' THEN 1 END) as payment_count
+       FROM payments WHERE ${pw.sql}`,
+      pw.params
+    );
 
-    const aiBots = db
-      .prepare(
-        `SELECT COUNT(*) as cnt FROM events WHERE website_id = ? AND is_ai_bot = 1 AND timestamp >= ? AND timestamp <= ?`
-      )
-      .get(filter.websiteId, s.toISOString(), e.toISOString()) as { cnt: number };
+    const aiBots = await queryOne<{ cnt: number | string }>(
+      `SELECT COUNT(*) as cnt FROM events WHERE website_id = ? AND is_ai_bot = 1 AND timestamp >= ? AND timestamp <= ?`,
+      [filter.websiteId, s.toISOString(), e.toISOString()]
+    );
 
-    const visitors = sess.visitors || 0;
-    const revenue = Number((pay.revenue - pay.refunds).toFixed(2));
-    const conversionRate = visitors > 0 ? Number(((pay.paying_visitors / visitors) * 100).toFixed(2)) : 0;
+    const visitors = Number(sess?.visitors || 0);
+    const revGross = Number(pay?.revenue || 0);
+    const refunds = Number(pay?.refunds || 0);
+    const renewalRev = Number(pay?.renewal_revenue || 0);
+    const payingVisitors = Number(pay?.paying_visitors || 0);
+    const paymentCount = Number(pay?.payment_count || 0);
+
+    const revenue = Number((revGross - refunds).toFixed(2));
+    const conversionRate = visitors > 0 ? Number(((payingVisitors / visitors) * 100).toFixed(2)) : 0;
     const rpv = visitors > 0 ? Number((revenue / visitors).toFixed(2)) : 0;
-    const aov = pay.payment_count > 0 ? Number((pay.revenue / pay.payment_count).toFixed(2)) : 0;
+    const aov = paymentCount > 0 ? Number((revGross / paymentCount).toFixed(2)) : 0;
 
     return {
       visitors,
-      sessions: sess.sessions || 0,
-      pageviews: sess.pageviews || 0,
+      sessions: Number(sess?.sessions || 0),
+      pageviews: Number(sess?.pageviews || 0),
       revenue,
-      refunds: Number(pay.refunds.toFixed(2)),
-      renewal_revenue: Number(pay.renewal_revenue.toFixed(2)),
-      new_revenue: Number((pay.revenue - pay.renewal_revenue).toFixed(2)),
-      paying_visitors: pay.paying_visitors || 0,
+      refunds: Number(refunds.toFixed(2)),
+      renewal_revenue: Number(renewalRev.toFixed(2)),
+      new_revenue: Number((revGross - renewalRev).toFixed(2)),
+      paying_visitors: payingVisitors,
       conversion_rate: conversionRate,
       revenue_per_visitor: rpv,
       aov,
-      bounce_rate: Number((sess.bounce_rate || 0).toFixed(1)),
-      avg_duration: Math.round(sess.avg_duration || 0),
-      ai_bot_requests: aiBots.cnt || 0,
+      bounce_rate: Number(Number(sess?.bounce_rate || 0).toFixed(1)),
+      avg_duration: Math.round(Number(sess?.avg_duration || 0)),
+      ai_bot_requests: Number(aiBots?.cnt || 0),
     };
   };
 
-  const current = queryPeriod(start, end);
-  const previous = queryPeriod(prevStart, prevEnd);
+  const [current, previous] = await Promise.all([queryPeriod(start, end), queryPeriod(prevStart, prevEnd)]);
 
   const delta = (curr: number, prev: number) => {
     if (prev === 0) return curr > 0 ? 100 : 0;
@@ -203,46 +203,48 @@ export function getOverviewMetrics(filter: AnalyticsFilter) {
   };
 }
 
-export function getTimeSeries(filter: AnalyticsFilter) {
-  ensureSeeded();
-  const db = getDb();
+export async function getTimeSeries(filter: AnalyticsFilter) {
+  await ensureSeeded();
   const { start, end, bucket } = getPeriodRange(filter.period);
   const sliceLen = bucket === "hour" ? 13 : bucket === "month" ? 7 : 10;
 
   const sw = buildSessionWhere(filter, start.toISOString(), end.toISOString());
-  const sessRows = db
-    .prepare(
-      `SELECT substr(started_at, 1, ${sliceLen}) as bucket,
-              COUNT(DISTINCT visitor_id) as visitors,
-              COUNT(*) as sessions,
-              COALESCE(SUM(pageviews), 0) as pageviews
-       FROM sessions
-       WHERE ${sw.sql}
-       GROUP BY bucket
-       ORDER BY bucket ASC`
-    )
-    .all(...sw.params) as { bucket: string; visitors: number; sessions: number; pageviews: number }[];
+  const sessRows = await queryAll<{
+    bucket: string;
+    visitors: number | string;
+    sessions: number | string;
+    pageviews: number | string;
+  }>(
+    `SELECT SUBSTR(CAST(started_at AS TEXT), 1, ${sliceLen}) as bucket,
+            COUNT(DISTINCT visitor_id) as visitors,
+            COUNT(*) as sessions,
+            COALESCE(SUM(pageviews), 0) as pageviews
+     FROM sessions
+     WHERE ${sw.sql}
+     GROUP BY bucket
+     ORDER BY bucket ASC`,
+    sw.params
+  );
 
   const pw = buildPaymentWhere(filter, start.toISOString(), end.toISOString());
-  const payRows = db
-    .prepare(
-      `SELECT substr(timestamp, 1, ${sliceLen}) as bucket,
-              COALESCE(SUM(CASE WHEN type != 'refund' THEN amount ELSE -amount END), 0) as revenue
-       FROM payments
-       WHERE ${pw.sql}
-       GROUP BY bucket
-       ORDER BY bucket ASC`
-    )
-    .all(...pw.params) as { bucket: string; revenue: number }[];
+  const payRows = await queryAll<{ bucket: string; revenue: number | string }>(
+    `SELECT SUBSTR(CAST(timestamp AS TEXT), 1, ${sliceLen}) as bucket,
+            COALESCE(SUM(CASE WHEN type != 'refund' THEN amount ELSE -amount END), 0) as revenue
+     FROM payments
+     WHERE ${pw.sql}
+     GROUP BY bucket
+     ORDER BY bucket ASC`,
+    pw.params
+  );
 
   const map = new Map<string, { label: string; visitors: number; sessions: number; pageviews: number; revenue: number }>();
 
   for (const r of sessRows) {
     map.set(r.bucket, {
       label: r.bucket,
-      visitors: r.visitors,
-      sessions: r.sessions,
-      pageviews: r.pageviews,
+      visitors: Number(r.visitors),
+      sessions: Number(r.sessions),
+      pageviews: Number(r.pageviews),
       revenue: 0,
     });
   }
@@ -254,7 +256,7 @@ export function getTimeSeries(filter: AnalyticsFilter) {
       pageviews: 0,
       revenue: 0,
     };
-    existing.revenue = Number(p.revenue.toFixed(2));
+    existing.revenue = Number(Number(p.revenue).toFixed(2));
     map.set(p.bucket, existing);
   }
 
@@ -272,9 +274,8 @@ export type BreakdownDimension =
   | "campaign"
   | "hostname";
 
-export function getBreakdown(filter: AnalyticsFilter, dimension: BreakdownDimension, limit = 12) {
-  ensureSeeded();
-  const db = getDb();
+export async function getBreakdown(filter: AnalyticsFilter, dimension: BreakdownDimension, limit = 12) {
+  await ensureSeeded();
   const { start, end } = getPeriodRange(filter.period);
   const sw = buildSessionWhere(filter, start.toISOString(), end.toISOString());
 
@@ -291,32 +292,36 @@ export function getBreakdown(filter: AnalyticsFilter, dimension: BreakdownDimens
   };
   const col = colMap[dimension] ?? "source";
 
-  const rows = db
-    .prepare(
-      `SELECT
-         COALESCE(NULLIF(s.${col}, ''), '(none)') as key_name,
-         COUNT(DISTINCT s.visitor_id) as visitors,
-         COUNT(*) as sessions,
-         COALESCE(SUM(s.pageviews), 0) as pageviews,
-         COALESCE((
-           SELECT SUM(CASE WHEN p.type != 'refund' THEN p.amount ELSE -p.amount END)
-           FROM payments p
-           WHERE p.website_id = ?
-             AND p.timestamp >= ?
-             AND p.timestamp <= ?
-             AND p.visitor_id IN (
-               SELECT DISTINCT s2.visitor_id FROM sessions s2
-               WHERE s2.website_id = ? AND s2.started_at >= ? AND s2.started_at <= ?
-                 AND COALESCE(NULLIF(s2.${col}, ''), '(none)') = COALESCE(NULLIF(s.${col}, ''), '(none)')
-             )
-         ), 0) as revenue
-       FROM sessions s
-       WHERE ${sw.sql.replace(/\b(website_id|started_at|source|country|device|entry_page|campaign)\b/g, "s.$1")}
-       GROUP BY key_name
-       ORDER BY visitors DESC
-       LIMIT ?`
-    )
-    .all(
+  const rows = await queryAll<{
+    key_name: string;
+    visitors: number | string;
+    sessions: number | string;
+    pageviews: number | string;
+    revenue: number | string;
+  }>(
+    `SELECT
+       COALESCE(NULLIF(s.${col}, ''), '(none)') as key_name,
+       COUNT(DISTINCT s.visitor_id) as visitors,
+       COUNT(*) as sessions,
+       COALESCE(SUM(s.pageviews), 0) as pageviews,
+       COALESCE((
+         SELECT SUM(CASE WHEN p.type != 'refund' THEN p.amount ELSE -p.amount END)
+         FROM payments p
+         WHERE p.website_id = ?
+           AND p.timestamp >= ?
+           AND p.timestamp <= ?
+           AND p.visitor_id IN (
+             SELECT DISTINCT s2.visitor_id FROM sessions s2
+             WHERE s2.website_id = ? AND s2.started_at >= ? AND s2.started_at <= ?
+               AND COALESCE(NULLIF(s2.${col}, ''), '(none)') = COALESCE(NULLIF(s.${col}, ''), '(none)')
+           )
+       ), 0) as revenue
+     FROM sessions s
+     WHERE ${sw.sql.replace(/\b(website_id|started_at|source|country|device|entry_page|campaign)\b/g, "s.$1")}
+     GROUP BY COALESCE(NULLIF(s.${col}, ''), '(none)')
+     ORDER BY visitors DESC
+     LIMIT ?`,
+    [
       filter.websiteId,
       start.toISOString(),
       end.toISOString(),
@@ -324,28 +329,29 @@ export function getBreakdown(filter: AnalyticsFilter, dimension: BreakdownDimens
       start.toISOString(),
       end.toISOString(),
       ...sw.params,
-      limit
-    ) as {
-    key_name: string;
-    visitors: number;
-    sessions: number;
-    pageviews: number;
-    revenue: number;
-  }[];
+      limit,
+    ]
+  );
 
-  return rows.map((r) => ({
-    name: r.key_name,
-    visitors: r.visitors,
-    sessions: r.sessions,
-    pageviews: r.pageviews,
-    revenue: Number((r.revenue || 0).toFixed(2)),
-    rpv: r.visitors > 0 ? Number(((r.revenue || 0) / r.visitors).toFixed(2)) : 0,
-  }));
+  return rows.map((r) => {
+    const visitors = Number(r.visitors || 0);
+    const revenue = Number(Number(r.revenue || 0).toFixed(2));
+    return {
+      name: r.key_name,
+      visitors,
+      sessions: Number(r.sessions || 0),
+      pageviews: Number(r.pageviews || 0),
+      revenue,
+      rpv: visitors > 0 ? Number((revenue / visitors).toFixed(2)) : 0,
+    };
+  });
 }
 
-export function getOpportunityInsights(filter: AnalyticsFilter) {
-  const sources = getBreakdown(filter, "source", 10);
-  const pages = getBreakdown(filter, "entry_page", 10);
+export async function getOpportunityInsights(filter: AnalyticsFilter) {
+  const [sources, pages] = await Promise.all([
+    getBreakdown(filter, "source", 10),
+    getBreakdown(filter, "entry_page", 10),
+  ]);
   const insights: {
     id: string;
     type: "opportunity" | "warning" | "win";
@@ -395,31 +401,29 @@ export function getOpportunityInsights(filter: AnalyticsFilter) {
   return insights;
 }
 
-export function getRealtimeData(websiteId: string) {
-  ensureSeeded();
-  const db = getDb();
-  const fiveMinAgo = new Date(Date.now() - 15 * 60 * 1000).toISOString();
+export async function getRealtimeData(websiteId: string) {
+  await ensureSeeded();
+  const fifteenMinAgo = new Date(Date.now() - 15 * 60 * 1000).toISOString();
 
-  const activeVisitors = db
-    .prepare(
+  const [activeVisitors, recentPayments] = await Promise.all([
+    queryAll(
       `SELECT v.id, v.first_source, v.country, v.city, v.device, v.browser, v.likely_to_buy_score, v.total_revenue, v.last_seen,
               (SELECT e.path FROM events e WHERE e.visitor_id = v.id ORDER BY e.timestamp DESC LIMIT 1) as current_page
        FROM visitors v
        WHERE v.website_id = ? AND v.last_seen >= ?
        ORDER BY v.last_seen DESC
-       LIMIT 25`
-    )
-    .all(websiteId, fiveMinAgo);
-
-  const recentPayments = db
-    .prepare(
+       LIMIT 25`,
+      [websiteId, fifteenMinAgo]
+    ),
+    queryAll(
       `SELECT id, processor, amount, currency, type, customer_email, attributed_source, timestamp
        FROM payments
        WHERE website_id = ?
        ORDER BY timestamp DESC
-       LIMIT 8`
-    )
-    .all(websiteId);
+       LIMIT 8`,
+      [websiteId]
+    ),
+  ]);
 
   return {
     active_count: activeVisitors.length,
@@ -428,39 +432,44 @@ export function getRealtimeData(websiteId: string) {
   };
 }
 
-export function getFunnelsWithStats(websiteId: string) {
-  ensureSeeded();
-  const db = getDb();
-  const funnels = db.prepare("SELECT * FROM funnels WHERE website_id = ? ORDER BY created_at DESC").all(websiteId) as {
+export async function getFunnelsWithStats(websiteId: string) {
+  await ensureSeeded();
+  const funnels = await queryAll<{
     id: string;
     website_id: string;
     name: string;
     steps_json: string;
     created_at: string;
-  }[];
+  }>("SELECT * FROM funnels WHERE website_id = ? ORDER BY created_at DESC", [websiteId]);
 
-  return funnels.map((f) => {
+  const results = [];
+  for (const f of funnels) {
     const steps = JSON.parse(f.steps_json) as { label: string; event_type: string; match: string }[];
-    const stepResults = steps.map((step, idx) => {
+    const stepResults: { label: string; event_type: string; match: string; step_number: number; count: number }[] = [];
+    for (let idx = 0; idx < steps.length; idx++) {
+      const step = steps[idx];
       let count = 0;
       if (step.event_type === "pageview") {
-        const row = db
-          .prepare("SELECT COUNT(DISTINCT visitor_id) as cnt FROM events WHERE website_id = ? AND type = 'pageview' AND path = ?")
-          .get(websiteId, step.match) as { cnt: number };
-        count = row.cnt;
+        const row = await queryOne<{ cnt: number | string }>(
+          "SELECT COUNT(DISTINCT visitor_id) as cnt FROM events WHERE website_id = ? AND type = 'pageview' AND path = ?",
+          [websiteId, step.match]
+        );
+        count = Number(row?.cnt || 0);
       } else if (step.event_type === "custom") {
-        const row = db
-          .prepare("SELECT COUNT(DISTINCT visitor_id) as cnt FROM events WHERE website_id = ? AND type = 'custom' AND name = ?")
-          .get(websiteId, step.match) as { cnt: number };
-        count = row.cnt;
+        const row = await queryOne<{ cnt: number | string }>(
+          "SELECT COUNT(DISTINCT visitor_id) as cnt FROM events WHERE website_id = ? AND type = 'custom' AND name = ?",
+          [websiteId, step.match]
+        );
+        count = Number(row?.cnt || 0);
       } else if (step.event_type === "payment") {
-        const row = db
-          .prepare("SELECT COUNT(DISTINCT visitor_id) as cnt FROM payments WHERE website_id = ? AND type != 'refund'")
-          .get(websiteId) as { cnt: number };
-        count = row.cnt;
+        const row = await queryOne<{ cnt: number | string }>(
+          "SELECT COUNT(DISTINCT visitor_id) as cnt FROM payments WHERE website_id = ? AND type != 'refund'",
+          [websiteId]
+        );
+        count = Number(row?.cnt || 0);
       }
-      return { ...step, step_number: idx + 1, count };
-    });
+      stepResults.push({ ...step, step_number: idx + 1, count });
+    }
 
     const firstCount = stepResults[0]?.count || 1;
     const enriched = stepResults.map((s, idx) => {
@@ -472,41 +481,46 @@ export function getFunnelsWithStats(websiteId: string) {
       };
     });
 
-    return {
+    results.push({
       id: f.id,
       website_id: f.website_id,
       name: f.name,
       steps: enriched,
       created_at: f.created_at,
-    };
-  });
+    });
+  }
+
+  return results;
 }
 
-export function getGoalsWithStats(websiteId: string) {
-  ensureSeeded();
-  const db = getDb();
-  const goals = db.prepare("SELECT * FROM goals WHERE website_id = ? ORDER BY created_at DESC").all(websiteId) as {
+export async function getGoalsWithStats(websiteId: string) {
+  await ensureSeeded();
+  const goals = await queryAll<{
     id: string;
     website_id: string;
     name: string;
     type: string;
     match_rule: string;
     created_at: string;
-  }[];
+  }>("SELECT * FROM goals WHERE website_id = ? ORDER BY created_at DESC", [websiteId]);
 
-  return goals.map((g) => {
-    let completions = 0;
-    if (g.type === "custom_event") {
-      const r = db
-        .prepare("SELECT COUNT(*) as cnt FROM events WHERE website_id = ? AND type = 'custom' AND name = ?")
-        .get(websiteId, g.match_rule) as { cnt: number };
-      completions = r.cnt;
-    } else if (g.type === "pageview") {
-      const r = db
-        .prepare("SELECT COUNT(*) as cnt FROM events WHERE website_id = ? AND type = 'pageview' AND path = ?")
-        .get(websiteId, g.match_rule) as { cnt: number };
-      completions = r.cnt;
-    }
-    return { ...g, completions };
-  });
+  return Promise.all(
+    goals.map(async (g) => {
+      let completions = 0;
+      if (g.type === "custom_event") {
+        const r = await queryOne<{ cnt: number | string }>(
+          "SELECT COUNT(*) as cnt FROM events WHERE website_id = ? AND type = 'custom' AND name = ?",
+          [websiteId, g.match_rule]
+        );
+        completions = Number(r?.cnt || 0);
+      } else if (g.type === "pageview") {
+        const r = await queryOne<{ cnt: number | string }>(
+          "SELECT COUNT(*) as cnt FROM events WHERE website_id = ? AND type = 'pageview' AND path = ?",
+          [websiteId, g.match_rule]
+        );
+        completions = Number(r?.cnt || 0);
+      }
+      return { ...g, completions };
+    })
+  );
 }

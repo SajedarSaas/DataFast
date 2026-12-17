@@ -1,11 +1,11 @@
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { getDb } from "@/lib/db";
-import { hashApiKey } from "@/lib/auth";
+import { execute } from "@/lib/db";
+import { getRequestOrigin, hashApiKey } from "@/lib/auth";
 import { ensureSeeded } from "@/lib/seed";
 
 export async function POST(req: NextRequest) {
-  ensureSeeded();
+  await ensureSeeded();
   const body = await req.json().catch(() => ({}));
   const email = String(body.email || "").trim().toLowerCase();
 
@@ -18,12 +18,12 @@ export async function POST(req: NextRequest) {
   const now = new Date();
   const expiresAt = new Date(now.getTime() + 15 * 60 * 1000).toISOString();
 
-  const db = getDb();
-  db.prepare(
-    "INSERT INTO magic_link_tokens (token_hash, email, expires_at, created_at) VALUES (?, ?, ?, ?)"
-  ).run(tokenHash, email, expiresAt, now.toISOString());
+  await execute(
+    "INSERT INTO magic_link_tokens (token_hash, email, expires_at, created_at) VALUES (?, ?, ?, ?)",
+    [tokenHash, email, expiresAt, now.toISOString()]
+  );
 
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL || new URL(req.url).origin;
+  const appUrl = getRequestOrigin(req);
   const verifyUrl = `${appUrl}/api/auth/magic-link/verify?token=${encodeURIComponent(rawToken)}`;
 
   const resendKey = process.env.RESEND_API_KEY;
@@ -52,7 +52,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true, sent: true });
   }
 
-  // Local dev fallback when RESEND_API_KEY is not configured
   return NextResponse.json({
     ok: true,
     sent: false,

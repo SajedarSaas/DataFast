@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSessionUser } from "@/lib/auth";
+import { getRequestOrigin, getSessionUser } from "@/lib/auth";
 import { getStripePriceId, stripeRequest } from "@/lib/stripe";
-import { getDb } from "@/lib/db";
+import { execute } from "@/lib/db";
 import type { BillingInterval, PlanTier } from "@/lib/types";
 
 export async function POST(req: NextRequest) {
@@ -11,16 +11,15 @@ export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
   const plan: PlanTier = body.plan === "starter" ? "starter" : "growth";
   const interval: BillingInterval = body.interval === "yearly" ? "yearly" : "monthly";
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL || new URL(req.url).origin;
+  const appUrl = getRequestOrigin(req);
 
   const priceId = getStripePriceId(plan, interval);
   if (!process.env.STRIPE_SECRET_KEY || !priceId) {
-    // Local dev simulation fallback when Stripe keys are not configured
-    const db = getDb();
     const limit = plan === "growth" ? 100000 : 10000;
-    db.prepare(
-      "UPDATE users SET plan = ?, billing_interval = ?, event_limit = ?, subscription_status = 'active' WHERE id = ?"
-    ).run(plan, interval, limit, user.id);
+    await execute(
+      "UPDATE users SET plan = ?, billing_interval = ?, event_limit = ?, subscription_status = 'active' WHERE id = ?",
+      [plan, interval, limit, user.id]
+    );
 
     return NextResponse.json({
       ok: true,

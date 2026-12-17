@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { getDb } from "@/lib/db";
+import { execute, queryOne } from "@/lib/db";
 import { ensureSeeded } from "@/lib/seed";
 
 const AI_BOT_PATTERNS = [
@@ -67,9 +67,27 @@ function deriveSource(utmSource: string, referrer: string): string {
   }
 }
 
+function parseGeo(req: NextRequest): { country: string; region: string; city: string } {
+  const rawCountry = req.headers.get("x-vercel-ip-country") || req.headers.get("cf-ipcountry") || "";
+  const rawRegion = req.headers.get("x-vercel-ip-country-region") || "";
+  const rawCity = req.headers.get("x-vercel-ip-city") || "";
+  const safeDecode = (s: string) => {
+    try {
+      return decodeURIComponent(s);
+    } catch {
+      return s;
+    }
+  };
+  return {
+    country: rawCountry || "Unknown",
+    region: safeDecode(rawRegion) || "Unknown",
+    city: safeDecode(rawCity) || "Unknown",
+  };
+}
+
 export async function POST(req: NextRequest) {
   try {
-    ensureSeeded();
+    await ensureSeeded();
     const body = await req.json();
     const {
       website_id,
@@ -91,131 +109,108 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "website_id is required" }, { status: 400 });
     }
 
-    const db = getDb();
-    const website = db.prepare("SELECT id, user_id, domain, verified_at FROM websites WHERE id = ?").get(website_id) as
-      | { id: string; user_id: string; domain: string; verified_at: string | null }
-      | undefined;
+    const website = await queryOne<{
+      id: string;
+      user_id: string;
+      domain: string;
+      excluded_ips: string;
+      excluded_pages: string;
+      verified_at: string | null;
+    }>("SELECT id, user_id, domain, excluded_ips, excluded_pages, verified_at FROM websites WHERE id = ?", [
+      website_id,
+    ]);
 
     if (!website) {
       return NextResponse.json({ error: "Unknown website_id" }, { status: 404 });
     }
 
-    db.prepare("UPDATE users SET events_used_month = events_used_month + 1 WHERE id = ?").run(website.user_id);
+    const clientIp = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim();
+    const excludedIps: string[] = JSON.parse(website.excluded_ips || "[]");
+    const excludedPages: string[] = JSON.parse(website.excluded_pages || "[]");
+    if (clientIp && excludedIps.includes(clientIp)) {
+      return NextResponse.json({ ok: true, ignored: "excluded_ip" }, { status: 202 });
+    }
+    if (excludedPages.some((p) => path === p || (p.endsWith("*") && path.startsWith(p.slice(0, -1))))) {
+      return NextResponse.json({ ok: true, ignored: "excluded_page" }, { status: 202 });
+    }
+
+    await execute("UPDATE users SET events_used_month = events_used_month + 1 WHERE id = ?", [website.user_id]);
 
     const nowIso = new Date().toISOString();
     const ua = req.headers.get("user-agent") || "";
     const botName = detectAiBot(ua);
     const { device, browser, os } = parseDevice(ua);
+    const { country, region, city } = parseGeo(req);
     const source = deriveSource(utm_source, referrer);
 
     const vid = visitor_id || `vis_${crypto.randomBytes(6).toString("hex")}`;
     const sid = session_id || `ses_${crypto.randomBytes(6).toString("hex")}`;
     const eid = `evt_${crypto.randomBytes(8).toString("hex")}`;
 
-    // Mark website verified on first received event (FR-2.5)
     if (!website.verified_at) {
-      db.prepare("UPDATE websites SET verified_at = ? WHERE id = ?").run(nowIso, website_id);
+      await execute("UPDATE websites SET verified_at = ? WHERE id = ?", [nowIso, website_id]);
     }
 
-    // Upsert visitor
-    const existingVisitor = db.prepare("SELECT id FROM visitors WHERE id = ?").get(vid);
+    const existingVisitor = await queryOne<{ id: string }>("SELECT id FROM visitors WHERE id = ?", [vid]);
     if (!existingVisitor) {
-      db.prepare(
+      await execute(
         `INSERT INTO visitors (id, website_id, first_seen, last_seen, first_source, first_referrer, first_landing_page, last_source, country, region, city, device, browser, os, total_revenue, likely_to_buy_score)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 25)`
-      ).run(
-        vid,
-        website_id,
-        nowIso,
-        nowIso,
-        source,
-        referrer,
-        path,
-        source,
-        "United States",
-        "California",
-        "San Francisco",
-        device,
-        browser,
-        os
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 25)`,
+        [vid, website_id, nowIso, nowIso, source, referrer, path, source, country, region, city, device, browser, os]
       );
     } else {
-      db.prepare("UPDATE visitors SET last_seen = ?, last_source = ? WHERE id = ?").run(
-        nowIso,
-        source,
-        vid
-      );
+      await execute("UPDATE visitors SET last_seen = ?, last_source = ? WHERE id = ?", [nowIso, source, vid]);
     }
 
-    // Handle identify event (FR-3.6)
     if (type === "identify" && properties) {
-      db.prepare(
+      await execute(
         `UPDATE visitors
          SET identified_user_id = COALESCE(?, identified_user_id),
              identified_name = COALESCE(?, identified_name),
              identified_email = COALESCE(?, identified_email),
-             likely_to_buy_score = MAX(likely_to_buy_score, 65)
-         WHERE id = ?`
-      ).run(
-        properties.user_id ?? null,
-        properties.name ?? null,
-        properties.email ?? null,
-        vid
+             likely_to_buy_score = CASE WHEN likely_to_buy_score > 65 THEN likely_to_buy_score ELSE 65 END
+         WHERE id = ?`,
+        [properties.user_id ?? null, properties.name ?? null, properties.email ?? null, vid]
       );
     }
 
-    // Upsert session
-    const existingSession = db.prepare("SELECT id, pageviews FROM sessions WHERE id = ?").get(sid) as
-      | { id: string; pageviews: number }
-      | undefined;
-
+    const existingSession = await queryOne<{ id: string }>("SELECT id FROM sessions WHERE id = ?", [sid]);
     if (!existingSession) {
-      db.prepare(
+      await execute(
         `INSERT INTO sessions (id, website_id, visitor_id, started_at, ended_at, source, medium, campaign, referrer, hostname, entry_page, exit_page, device, browser, os, country, region, city, pageviews, duration_seconds, bounced)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, 1)`
-      ).run(
-        sid,
-        website_id,
-        vid,
-        nowIso,
-        nowIso,
-        source,
-        utm_medium || "none",
-        utm_campaign || "",
-        referrer,
-        hostname || website.domain,
-        path,
-        path,
-        device,
-        browser,
-        os,
-        "United States",
-        "California",
-        "San Francisco"
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, 1)`,
+        [
+          sid,
+          website_id,
+          vid,
+          nowIso,
+          nowIso,
+          source,
+          utm_medium || "none",
+          utm_campaign || "",
+          referrer,
+          hostname || website.domain,
+          path,
+          path,
+          device,
+          browser,
+          os,
+          country,
+          region,
+          city,
+        ]
       );
     } else if (type === "pageview") {
-      db.prepare(
-        "UPDATE sessions SET ended_at = ?, exit_page = ?, pageviews = pageviews + 1, bounced = 0, duration_seconds = duration_seconds + 25 WHERE id = ?"
-      ).run(nowIso, path, sid);
+      await execute(
+        "UPDATE sessions SET ended_at = ?, exit_page = ?, pageviews = pageviews + 1, bounced = 0, duration_seconds = duration_seconds + 25 WHERE id = ?",
+        [nowIso, path, sid]
+      );
     }
 
-    // Insert event
-    db.prepare(
+    await execute(
       `INSERT INTO events (id, website_id, session_id, visitor_id, type, name, url, path, properties_json, is_ai_bot, bot_name, timestamp)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    ).run(
-      eid,
-      website_id,
-      sid,
-      vid,
-      type,
-      name,
-      url,
-      path,
-      JSON.stringify(properties || {}),
-      botName ? 1 : 0,
-      botName,
-      nowIso
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [eid, website_id, sid, vid, type, name, url, path, JSON.stringify(properties || {}), botName ? 1 : 0, botName, nowIso]
     );
 
     return NextResponse.json({ ok: true, event_id: eid, visitor_id: vid, session_id: sid }, { status: 202 });

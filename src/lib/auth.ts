@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { cookies } from "next/headers";
 import { NextRequest } from "next/server";
-import { getDb } from "./db";
+import { execute, queryOne } from "./db";
 import { ensureSeeded } from "./seed";
 import type { User } from "./types";
 
@@ -57,8 +57,7 @@ export function verifySessionToken(token: string): SessionPayload | null {
 }
 
 export async function getSessionUser(req?: NextRequest): Promise<User | null> {
-  ensureSeeded();
-  const db = getDb();
+  await ensureSeeded();
 
   // 1. Check Bearer API Key
   if (req) {
@@ -66,18 +65,17 @@ export async function getSessionUser(req?: NextRequest): Promise<User | null> {
     if (authHeader?.startsWith("Bearer ")) {
       const token = authHeader.slice(7).trim();
       const hashed = hashApiKey(token);
-      const keyRow = db
-        .prepare("SELECT id, user_id FROM api_keys WHERE key_hash = ?")
-        .get(hashed) as { id: string; user_id: string } | undefined;
+      const keyRow = await queryOne<{ id: string; user_id: string }>(
+        "SELECT id, user_id FROM api_keys WHERE key_hash = ?",
+        [hashed]
+      );
 
       if (keyRow) {
-        db.prepare("UPDATE api_keys SET last_used = ? WHERE id = ?").run(
+        await execute("UPDATE api_keys SET last_used = ? WHERE id = ?", [
           new Date().toISOString(),
-          keyRow.id
-        );
-        const user = db.prepare("SELECT * FROM users WHERE id = ?").get(keyRow.user_id) as
-          | User
-          | undefined;
+          keyRow.id,
+        ]);
+        const user = await queryOne<User>("SELECT * FROM users WHERE id = ?", [keyRow.user_id]);
         return user ?? null;
       }
     }
@@ -96,26 +94,22 @@ export async function getSessionUser(req?: NextRequest): Promise<User | null> {
   const verified = verifySessionToken(token);
   if (!verified) return null;
 
-  let user = db.prepare("SELECT * FROM users WHERE id = ?").get(verified.uid) as User | undefined;
+  let user = await queryOne<User>("SELECT * FROM users WHERE id = ?", [verified.uid]);
   if (!user && verified.email) {
-    // Re-hydrate user in this serverless instance's /tmp SQLite from the verified signed cookie
-    user = upsertAuthUser(verified.email, verified.name, verified.provider || "google");
+    user = await upsertAuthUser(verified.email, verified.name, verified.provider || "google");
   }
   return user ?? null;
 }
 
-export function upsertAuthUser(
+export async function upsertAuthUser(
   email: string,
   name: string | undefined,
   provider: "google" | "magic_link" | "demo",
   referralCode?: string | null
-): User {
-  ensureSeeded();
-  const db = getDb();
+): Promise<User> {
+  await ensureSeeded();
   const normalizedEmail = email.trim().toLowerCase();
-  const existing = db.prepare("SELECT * FROM users WHERE email = ?").get(normalizedEmail) as
-    | User
-    | undefined;
+  const existing = await queryOne<User>("SELECT * FROM users WHERE email = ?", [normalizedEmail]);
 
   if (existing) {
     return existing;
@@ -126,27 +120,28 @@ export function upsertAuthUser(
   const trialEnd = new Date(now.getTime() + 14 * 86400 * 1000).toISOString();
   const displayName = name?.trim() || normalizedEmail.split("@")[0];
 
-  db.prepare(
+  await execute(
     `INSERT INTO users (id, email, name, auth_provider, timezone, plan, billing_interval, event_limit, subscription_status, referral_code, trial_ends_at, created_at)
-     VALUES (?, ?, ?, ?, 'UTC', 'starter', 'monthly', 10000, 'trialing', ?, ?, ?)`
-  ).run(uid, normalizedEmail, displayName, provider, referralCode || null, trialEnd, now.toISOString());
-
-  // Provision starter website
-  const wsid = `ws_${crypto.randomBytes(5).toString("hex")}`;
-  db.prepare(
-    `INSERT INTO websites (id, user_id, name, domain, allowed_hostnames, timezone, currency, script_type, share_id, created_at)
-     VALUES (?, ?, ?, ?, ?, 'UTC', 'USD', 'cookie', ?, ?)`
-  ).run(
-    wsid,
-    uid,
-    "My Website",
-    "example.com",
-    JSON.stringify(["example.com"]),
-    `share_${crypto.randomBytes(6).toString("hex")}`,
-    now.toISOString()
+     VALUES (?, ?, ?, ?, 'UTC', 'starter', 'monthly', 10000, 'trialing', ?, ?, ?)`,
+    [uid, normalizedEmail, displayName, provider, referralCode || null, trialEnd, now.toISOString()]
   );
 
-  return db.prepare("SELECT * FROM users WHERE id = ?").get(uid) as unknown as User;
+  const wsid = `ws_${crypto.randomBytes(5).toString("hex")}`;
+  await execute(
+    `INSERT INTO websites (id, user_id, name, domain, allowed_hostnames, timezone, currency, script_type, share_id, created_at)
+     VALUES (?, ?, ?, ?, ?, 'UTC', 'USD', 'cookie', ?, ?)`,
+    [
+      wsid,
+      uid,
+      "My Website",
+      "example.com",
+      JSON.stringify(["example.com"]),
+      `share_${crypto.randomBytes(6).toString("hex")}`,
+      now.toISOString(),
+    ]
+  );
+
+  return (await queryOne<User>("SELECT * FROM users WHERE id = ?", [uid])) as User;
 }
 
 export function getRequestOrigin(req: NextRequest): string {

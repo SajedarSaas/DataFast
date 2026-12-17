@@ -1,5 +1,7 @@
 import { AnalyticsDashboard } from "@/components/AnalyticsDashboard";
 
+export const dynamic = "force-dynamic";
+
 export default async function SharePage({
   params,
   searchParams,

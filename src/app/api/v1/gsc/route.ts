@@ -3,9 +3,9 @@ import { ensureSeeded } from "@/lib/seed";
 import { getOverviewMetrics } from "@/lib/analytics";
 
 export async function GET(req: NextRequest) {
-  ensureSeeded();
+  await ensureSeeded();
   const websiteId = new URL(req.url).searchParams.get("websiteId") || "ws_demo";
-  const overview = getOverviewMetrics({ websiteId, period: "30d" });
+  const overview = await getOverviewMetrics({ websiteId, period: "30d" });
   const rpv = overview.current.revenue_per_visitor || 3.2;
 
   const keywords = [

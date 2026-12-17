@@ -45,6 +45,7 @@ test("API routes exist for collect, payments, webhooks, alerts, integrations, an
     "src/app/api/v1/gsc/route.ts",
     "src/app/api/v1/import/plausible/route.ts",
     "src/app/api/openapi.json/route.ts",
+    "src/app/api/v1/team/route.ts",
   ];
   for (const r of routes) {
     assert.ok(fs.existsSync(path.join(process.cwd(), r)), `Missing route: ${r}`);

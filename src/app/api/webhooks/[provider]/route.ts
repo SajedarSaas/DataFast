@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { getDb } from "@/lib/db";
+import { execute, queryOne } from "@/lib/db";
 import { ensureSeeded } from "@/lib/seed";
 import { verifyStripeSignature } from "@/lib/stripe";
 
@@ -22,7 +22,7 @@ export async function POST(
   req: NextRequest,
   context: { params: Promise<{ provider: string }> }
 ) {
-  ensureSeeded();
+  await ensureSeeded();
   const { provider } = await context.params;
   const supported = ["stripe", "lemonsqueezy", "polar", "shopify"];
   if (!supported.includes(provider)) {
@@ -32,7 +32,6 @@ export async function POST(
   try {
     const rawBody = await req.text();
 
-    // Verify provider webhook signatures when secrets are configured (NFR-16)
     if (provider === "stripe" && process.env.STRIPE_WEBHOOK_SECRET) {
       if (!verifyStripeSignature(rawBody, req.headers.get("stripe-signature"), process.env.STRIPE_WEBHOOK_SECRET)) {
         return NextResponse.json({ error: "Invalid Stripe signature" }, { status: 401 });
@@ -61,39 +60,29 @@ export async function POST(
         : Number(payload.amount || 49);
     const email = payload.data?.object?.customer_email || payload.customer_email || "webhook@customer.io";
 
-    const db = getDb();
     let attributedSource = "Direct";
     let attributedLanding = "/";
 
     if (visitorId) {
-      const visitor = db
-        .prepare("SELECT first_source, first_landing_page FROM visitors WHERE id = ?")
-        .get(visitorId) as { first_source: string; first_landing_page: string } | undefined;
+      const visitor = await queryOne<{ first_source: string; first_landing_page: string }>(
+        "SELECT first_source, first_landing_page FROM visitors WHERE id = ?",
+        [visitorId]
+      );
       if (visitor) {
         attributedSource = visitor.first_source;
         attributedLanding = visitor.first_landing_page;
-        db.prepare("UPDATE visitors SET total_revenue = total_revenue + ?, likely_to_buy_score = 100 WHERE id = ?").run(
+        await execute("UPDATE visitors SET total_revenue = total_revenue + ?, likely_to_buy_score = 100 WHERE id = ?", [
           rawAmount,
-          visitorId
-        );
+          visitorId,
+        ]);
       }
     }
 
     const pid = `pay_${crypto.randomBytes(8).toString("hex")}`;
-    db.prepare(
+    await execute(
       `INSERT INTO payments (id, website_id, visitor_id, processor, amount, currency, type, customer_id, customer_email, attributed_source, attributed_campaign, attributed_landing_page, timestamp)
-       VALUES (?, ?, ?, ?, ?, 'USD', 'subscription', ?, ?, ?, '', ?, ?)`
-    ).run(
-      pid,
-      websiteId,
-      visitorId,
-      provider,
-      rawAmount,
-      `cus_${crypto.randomBytes(4).toString("hex")}`,
-      email,
-      attributedSource,
-      attributedLanding,
-      new Date().toISOString()
+       VALUES (?, ?, ?, ?, ?, 'USD', 'subscription', ?, ?, ?, '', ?, ?)`,
+      [pid, websiteId, visitorId, provider, rawAmount, `cus_${crypto.randomBytes(4).toString("hex")}`, email, attributedSource, attributedLanding, new Date().toISOString()]
     );
 
     return NextResponse.json({ received: true, payment_id: pid, provider });

@@ -1,18 +1,18 @@
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { getDb } from "@/lib/db";
+import { execute } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import { getFunnelsWithStats } from "@/lib/analytics";
 import { ensureSeeded } from "@/lib/seed";
 
 export async function GET(req: NextRequest) {
-  ensureSeeded();
+  await ensureSeeded();
   const websiteId = new URL(req.url).searchParams.get("websiteId") || "ws_demo";
-  return NextResponse.json({ funnels: getFunnelsWithStats(websiteId) });
+  return NextResponse.json({ funnels: await getFunnelsWithStats(websiteId) });
 }
 
 export async function POST(req: NextRequest) {
-  ensureSeeded();
+  await ensureSeeded();
   const user = await getSessionUser(req);
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
@@ -22,15 +22,14 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "website_id, name, and >=2 steps required" }, { status: 400 });
   }
 
-  const db = getDb();
   const id = `fun_${crypto.randomBytes(5).toString("hex")}`;
-  db.prepare("INSERT INTO funnels (id, website_id, name, steps_json, created_at) VALUES (?, ?, ?, ?, ?)").run(
+  await execute("INSERT INTO funnels (id, website_id, name, steps_json, created_at) VALUES (?, ?, ?, ?, ?)", [
     id,
     website_id,
     name,
     JSON.stringify(steps),
-    new Date().toISOString()
-  );
+    new Date().toISOString(),
+  ]);
 
   return NextResponse.json({ ok: true, id }, { status: 201 });
 }

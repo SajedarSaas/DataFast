@@ -63,6 +63,7 @@ interface TimePoint {
 interface AnalyticsPayload {
   websiteId: string;
   period: string;
+  quota_exceeded?: boolean;
   overview: OverviewData;
   timeseries: TimePoint[];
   breakdowns: {
@@ -193,6 +194,14 @@ export function AnalyticsDashboard({
     { keyword: string; clicks: number; impressions: number; ctr: number; position: number; estimated_revenue: number }[]
   >([]);
   const [importMsg, setImportMsg] = useState("");
+  const [teamMembers, setTeamMembers] = useState<
+    { id: string; email: string; name: string; role: string; status: string }[]
+  >([]);
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteRole, setInviteRole] = useState<"admin" | "viewer">("viewer");
+  const [excludedIpsText, setExcludedIpsText] = useState("");
+  const [excludedPagesText, setExcludedPagesText] = useState("");
+  const [settingsSavedMsg, setSettingsSavedMsg] = useState("");
 
   const loadAnalytics = useCallback(async () => {
     setLoading(true);
@@ -262,6 +271,11 @@ export function AnalyticsDashboard({
         .then((r) => (r.ok ? r.json() : null))
         .then((d) => {
           if (d?.integrations) setIntegrations(d.integrations);
+        });
+      fetch(`/api/v1/team?websiteId=${websiteId}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (d?.members) setTeamMembers(d.members);
         });
     }
   }, [mode, websiteId]);
@@ -608,6 +622,22 @@ export function AnalyticsDashboard({
       </header>
 
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+        {/* Over-Quota Gate (FR-14.5) */}
+        {mode === "auth" && data?.quota_exceeded && (
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-rose-300 bg-rose-50 p-4 text-sm text-rose-900">
+            <div>
+              <strong>Monthly event quota exceeded.</strong> Events are still being collected, but
+              analytics access is restricted until you upgrade your plan.
+            </div>
+            <button
+              onClick={() => setTab("settings")}
+              className="rounded-lg bg-[#e16540] px-4 py-2 text-xs font-semibold text-white"
+            >
+              Upgrade Plan
+            </button>
+          </div>
+        )}
+
         {/* Active Filters */}
         {Object.keys(filters).length > 0 && (
           <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -838,6 +868,74 @@ export function AnalyticsDashboard({
                     </div>
                   ))}
                 </div>
+              </div>
+            </div>
+
+            {/* Exclusions & Danger Zone */}
+            <div className="rounded-2xl border border-gray-200 bg-white p-6 lg:col-span-2 dark:border-gray-800 dark:bg-[#161e2e]">
+              <h2 className="text-lg font-bold">Exclusions &amp; Data Management</h2>
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  setSettingsSavedMsg("");
+                  const excluded_ips = excludedIpsText.split(",").map((s) => s.trim()).filter(Boolean);
+                  const excluded_pages = excludedPagesText.split(",").map((s) => s.trim()).filter(Boolean);
+                  const res = await fetch("/api/v1/websites", {
+                    method: "PATCH",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ id: websiteId, excluded_ips, excluded_pages }),
+                  });
+                  if (res.ok) setSettingsSavedMsg("Exclusion rules saved.");
+                }}
+                className="mt-4 grid gap-3 sm:grid-cols-2"
+              >
+                <div>
+                  <label className="text-xs font-medium text-gray-500">Excluded IPs (comma-separated)</label>
+                  <input
+                    value={excludedIpsText}
+                    onChange={(e) => setExcludedIpsText(e.target.value)}
+                    placeholder="127.0.0.1, 203.0.113.5"
+                    className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-1.5 text-xs dark:border-gray-700 dark:bg-gray-900"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-medium text-gray-500">Excluded Pages (comma-separated)</label>
+                  <input
+                    value={excludedPagesText}
+                    onChange={(e) => setExcludedPagesText(e.target.value)}
+                    placeholder="/admin*, /internal"
+                    className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-1.5 text-xs dark:border-gray-700 dark:bg-gray-900"
+                  />
+                </div>
+                <div className="flex items-center gap-3 sm:col-span-2">
+                  <button type="submit" className="rounded-lg bg-gray-900 px-3.5 py-1.5 text-xs font-semibold text-white dark:bg-[#e16540]">
+                    Save Exclusions
+                  </button>
+                  {settingsSavedMsg && <span className="text-xs text-emerald-600">{settingsSavedMsg}</span>}
+                </div>
+              </form>
+
+              <div className="mt-6 flex flex-wrap gap-3 border-t border-gray-100 pt-4 dark:border-gray-800">
+                <button
+                  onClick={async () => {
+                    if (!confirm("Delete this website and all its analytics data?")) return;
+                    const res = await fetch(`/api/v1/websites?id=${websiteId}`, { method: "DELETE" });
+                    if (res.ok) window.location.reload();
+                  }}
+                  className="rounded-lg border border-rose-300 px-3 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50"
+                >
+                  Delete Website
+                </button>
+                <button
+                  onClick={async () => {
+                    if (!confirm("Permanently delete your account and all websites?")) return;
+                    const res = await fetch("/api/v1/account", { method: "DELETE" });
+                    if (res.ok) window.location.href = "/";
+                  }}
+                  className="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-700"
+                >
+                  Delete Account
+                </button>
               </div>
             </div>
           </div>
@@ -1072,6 +1170,74 @@ export function AnalyticsDashboard({
                     </div>
                   </div>
                 ))}
+              </div>
+            </div>
+
+            {/* Exclusions & Danger Zone */}
+            <div className="rounded-2xl border border-gray-200 bg-white p-6 lg:col-span-2 dark:border-gray-800 dark:bg-[#161e2e]">
+              <h2 className="text-lg font-bold">Exclusions &amp; Data Management</h2>
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  setSettingsSavedMsg("");
+                  const excluded_ips = excludedIpsText.split(",").map((s) => s.trim()).filter(Boolean);
+                  const excluded_pages = excludedPagesText.split(",").map((s) => s.trim()).filter(Boolean);
+                  const res = await fetch("/api/v1/websites", {
+                    method: "PATCH",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ id: websiteId, excluded_ips, excluded_pages }),
+                  });
+                  if (res.ok) setSettingsSavedMsg("Exclusion rules saved.");
+                }}
+                className="mt-4 grid gap-3 sm:grid-cols-2"
+              >
+                <div>
+                  <label className="text-xs font-medium text-gray-500">Excluded IPs (comma-separated)</label>
+                  <input
+                    value={excludedIpsText}
+                    onChange={(e) => setExcludedIpsText(e.target.value)}
+                    placeholder="127.0.0.1, 203.0.113.5"
+                    className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-1.5 text-xs dark:border-gray-700 dark:bg-gray-900"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-medium text-gray-500">Excluded Pages (comma-separated)</label>
+                  <input
+                    value={excludedPagesText}
+                    onChange={(e) => setExcludedPagesText(e.target.value)}
+                    placeholder="/admin*, /internal"
+                    className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-1.5 text-xs dark:border-gray-700 dark:bg-gray-900"
+                  />
+                </div>
+                <div className="flex items-center gap-3 sm:col-span-2">
+                  <button type="submit" className="rounded-lg bg-gray-900 px-3.5 py-1.5 text-xs font-semibold text-white dark:bg-[#e16540]">
+                    Save Exclusions
+                  </button>
+                  {settingsSavedMsg && <span className="text-xs text-emerald-600">{settingsSavedMsg}</span>}
+                </div>
+              </form>
+
+              <div className="mt-6 flex flex-wrap gap-3 border-t border-gray-100 pt-4 dark:border-gray-800">
+                <button
+                  onClick={async () => {
+                    if (!confirm("Delete this website and all its analytics data?")) return;
+                    const res = await fetch(`/api/v1/websites?id=${websiteId}`, { method: "DELETE" });
+                    if (res.ok) window.location.reload();
+                  }}
+                  className="rounded-lg border border-rose-300 px-3 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50"
+                >
+                  Delete Website
+                </button>
+                <button
+                  onClick={async () => {
+                    if (!confirm("Permanently delete your account and all websites?")) return;
+                    const res = await fetch("/api/v1/account", { method: "DELETE" });
+                    if (res.ok) window.location.href = "/";
+                  }}
+                  className="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-700"
+                >
+                  Delete Account
+                </button>
               </div>
             </div>
           </div>
@@ -1315,6 +1481,74 @@ export function AnalyticsDashboard({
               </div>
             )}
 
+            {/* Team Collaboration */}
+            <div className="rounded-2xl border border-gray-200 bg-white p-6 lg:col-span-2 dark:border-gray-800 dark:bg-[#161e2e]">
+              <h2 className="text-lg font-bold">Team Members</h2>
+              <div className="mt-3 divide-y divide-gray-100 text-sm dark:divide-gray-800">
+                {teamMembers.map((m) => (
+                  <div key={m.id} className="flex items-center justify-between py-2">
+                    <div>
+                      <span className="font-semibold">{m.name}</span>{" "}
+                      <span className="text-xs text-gray-500">({m.email})</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="rounded bg-gray-100 px-2 py-0.5 text-xs font-medium capitalize dark:bg-gray-800">
+                        {m.role}
+                      </span>
+                      {m.role !== "owner" && (
+                        <button
+                          onClick={async () => {
+                            await fetch(`/api/v1/team?id=${m.id}`, { method: "DELETE" });
+                            setTeamMembers((prev) => prev.filter((x) => x.id !== m.id));
+                          }}
+                          className="text-xs text-rose-500 hover:underline"
+                        >
+                          Remove
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (!inviteEmail) return;
+                  const res = await fetch("/api/v1/team", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ website_id: websiteId, email: inviteEmail, role: inviteRole }),
+                  });
+                  if (res.ok) {
+                    setInviteEmail("");
+                    const d = await fetch(`/api/v1/team?websiteId=${websiteId}`).then((r) => r.json());
+                    if (d?.members) setTeamMembers(d.members);
+                  }
+                }}
+                className="mt-4 flex flex-wrap gap-2"
+              >
+                <input
+                  type="email"
+                  required
+                  value={inviteEmail}
+                  onChange={(e) => setInviteEmail(e.target.value)}
+                  placeholder="teammate@company.com"
+                  className="flex-1 rounded-lg border border-gray-300 px-3 py-1.5 text-xs dark:border-gray-700 dark:bg-gray-900"
+                />
+                <select
+                  value={inviteRole}
+                  onChange={(e) => setInviteRole(e.target.value as "admin" | "viewer")}
+                  className="rounded-lg border border-gray-300 px-2.5 py-1.5 text-xs dark:border-gray-700 dark:bg-gray-900"
+                >
+                  <option value="viewer">Viewer</option>
+                  <option value="admin">Admin</option>
+                </select>
+                <button type="submit" className="rounded-lg bg-[#e16540] px-3.5 py-1.5 text-xs font-semibold text-white">
+                  Invite Member
+                </button>
+              </form>
+            </div>
+
             {/* API Keys */}
             <div className="rounded-2xl border border-gray-200 bg-white p-6 lg:col-span-2 dark:border-gray-800 dark:bg-[#161e2e]">
               <div className="flex items-center justify-between">
@@ -1342,11 +1576,90 @@ export function AnalyticsDashboard({
                       <div className="font-semibold">{k.name}</div>
                       <div className="font-mono text-xs text-gray-500">{k.key_prefix}</div>
                     </div>
-                    <span className="text-xs text-gray-400">
-                      {k.last_used ? `Used ${new Date(k.last_used).toLocaleDateString()}` : "Never used"}
-                    </span>
+                    <div className="flex items-center gap-3">
+                      <span className="text-xs text-gray-400">
+                        {k.last_used ? `Used ${new Date(k.last_used).toLocaleDateString()}` : "Never used"}
+                      </span>
+                      <button
+                        onClick={async () => {
+                          await fetch(`/api/v1/api-keys?id=${k.id}`, { method: "DELETE" });
+                          setApiKeys((prev) => prev.filter((x) => x.id !== k.id));
+                        }}
+                        className="text-xs text-rose-500 hover:underline"
+                      >
+                        Revoke
+                      </button>
+                    </div>
                   </div>
                 ))}
+              </div>
+            </div>
+
+            {/* Exclusions & Danger Zone */}
+            <div className="rounded-2xl border border-gray-200 bg-white p-6 lg:col-span-2 dark:border-gray-800 dark:bg-[#161e2e]">
+              <h2 className="text-lg font-bold">Exclusions &amp; Data Management</h2>
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  setSettingsSavedMsg("");
+                  const excluded_ips = excludedIpsText.split(",").map((s) => s.trim()).filter(Boolean);
+                  const excluded_pages = excludedPagesText.split(",").map((s) => s.trim()).filter(Boolean);
+                  const res = await fetch("/api/v1/websites", {
+                    method: "PATCH",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ id: websiteId, excluded_ips, excluded_pages }),
+                  });
+                  if (res.ok) setSettingsSavedMsg("Exclusion rules saved.");
+                }}
+                className="mt-4 grid gap-3 sm:grid-cols-2"
+              >
+                <div>
+                  <label className="text-xs font-medium text-gray-500">Excluded IPs (comma-separated)</label>
+                  <input
+                    value={excludedIpsText}
+                    onChange={(e) => setExcludedIpsText(e.target.value)}
+                    placeholder="127.0.0.1, 203.0.113.5"
+                    className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-1.5 text-xs dark:border-gray-700 dark:bg-gray-900"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-medium text-gray-500">Excluded Pages (comma-separated)</label>
+                  <input
+                    value={excludedPagesText}
+                    onChange={(e) => setExcludedPagesText(e.target.value)}
+                    placeholder="/admin*, /internal"
+                    className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-1.5 text-xs dark:border-gray-700 dark:bg-gray-900"
+                  />
+                </div>
+                <div className="flex items-center gap-3 sm:col-span-2">
+                  <button type="submit" className="rounded-lg bg-gray-900 px-3.5 py-1.5 text-xs font-semibold text-white dark:bg-[#e16540]">
+                    Save Exclusions
+                  </button>
+                  {settingsSavedMsg && <span className="text-xs text-emerald-600">{settingsSavedMsg}</span>}
+                </div>
+              </form>
+
+              <div className="mt-6 flex flex-wrap gap-3 border-t border-gray-100 pt-4 dark:border-gray-800">
+                <button
+                  onClick={async () => {
+                    if (!confirm("Delete this website and all its analytics data?")) return;
+                    const res = await fetch(`/api/v1/websites?id=${websiteId}`, { method: "DELETE" });
+                    if (res.ok) window.location.reload();
+                  }}
+                  className="rounded-lg border border-rose-300 px-3 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50"
+                >
+                  Delete Website
+                </button>
+                <button
+                  onClick={async () => {
+                    if (!confirm("Permanently delete your account and all websites?")) return;
+                    const res = await fetch("/api/v1/account", { method: "DELETE" });
+                    if (res.ok) window.location.href = "/";
+                  }}
+                  className="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-700"
+                >
+                  Delete Account
+                </button>
               </div>
             </div>
           </div>

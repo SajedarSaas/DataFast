@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
-import { getDb } from "@/lib/db";
+import { queryOne } from "@/lib/db";
 import { ensureSeeded } from "@/lib/seed";
 import { checkRateLimit } from "@/lib/rate-limit";
 import {
@@ -21,7 +21,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Rate limit exceeded" }, { status: 429 });
   }
 
-  ensureSeeded();
+  await ensureSeeded();
   const url = new URL(req.url);
   const websiteId = url.searchParams.get("websiteId") || "ws_demo";
   const shareId = url.searchParams.get("shareId");
@@ -32,15 +32,11 @@ export async function GET(req: NextRequest) {
   const page = url.searchParams.get("page") || undefined;
   const campaign = url.searchParams.get("campaign") || undefined;
 
-  const db = getDb();
   const user = await getSessionUser(req);
-
   let targetWebsiteId = websiteId;
 
   if (shareId) {
-    const shared = db.prepare("SELECT id FROM websites WHERE share_id = ?").get(shareId) as
-      | { id: string }
-      | undefined;
+    const shared = await queryOne<{ id: string }>("SELECT id FROM websites WHERE share_id = ?", [shareId]);
     if (!shared) {
       return NextResponse.json({ error: "Share link not found" }, { status: 404 });
     }
@@ -49,9 +45,10 @@ export async function GET(req: NextRequest) {
     if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    const owned = db
-      .prepare("SELECT id FROM websites WHERE id = ? AND user_id = ?")
-      .get(websiteId, user.id);
+    const owned = await queryOne<{ id: string }>("SELECT id FROM websites WHERE id = ? AND user_id = ?", [
+      websiteId,
+      user.id,
+    ]);
     if (!owned) {
       return NextResponse.json({ error: "Website not found" }, { status: 404 });
     }
@@ -63,26 +60,36 @@ export async function GET(req: NextRequest) {
   if (dimensionParam) {
     return NextResponse.json({
       dimension: dimensionParam,
-      rows: getBreakdown(filter, dimensionParam, 20),
+      rows: await getBreakdown(filter, dimensionParam, 20),
     });
   }
+
+  const [overview, timeseries, sources, pages, countries, devices, browsers, campaigns, insights, realtime, funnels, goals] =
+    await Promise.all([
+      getOverviewMetrics(filter),
+      getTimeSeries(filter),
+      getBreakdown(filter, "source", 10),
+      getBreakdown(filter, "entry_page", 10),
+      getBreakdown(filter, "country", 10),
+      getBreakdown(filter, "device", 6),
+      getBreakdown(filter, "browser", 6),
+      getBreakdown(filter, "campaign", 8),
+      getOpportunityInsights(filter),
+      getRealtimeData(targetWebsiteId),
+      getFunnelsWithStats(targetWebsiteId),
+      getGoalsWithStats(targetWebsiteId),
+    ]);
 
   return NextResponse.json({
     websiteId: targetWebsiteId,
     period,
-    overview: getOverviewMetrics(filter),
-    timeseries: getTimeSeries(filter),
-    breakdowns: {
-      sources: getBreakdown(filter, "source", 10),
-      pages: getBreakdown(filter, "entry_page", 10),
-      countries: getBreakdown(filter, "country", 10),
-      devices: getBreakdown(filter, "device", 6),
-      browsers: getBreakdown(filter, "browser", 6),
-      campaigns: getBreakdown(filter, "campaign", 8),
-    },
-    insights: getOpportunityInsights(filter),
-    realtime: getRealtimeData(targetWebsiteId),
-    funnels: getFunnelsWithStats(targetWebsiteId),
-    goals: getGoalsWithStats(targetWebsiteId),
+    quota_exceeded: user ? Number(user.events_used_month || 0) > Number(user.event_limit || 10000) : false,
+    overview,
+    timeseries,
+    breakdowns: { sources, pages, countries, devices, browsers, campaigns },
+    insights,
+    realtime,
+    funnels,
+    goals,
   });
 }

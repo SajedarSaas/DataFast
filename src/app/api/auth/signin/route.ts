@@ -5,7 +5,7 @@ export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
   const { mode = "demo", email = "founder@naafahisab.com", name } = body;
 
-  const user = upsertAuthUser(
+  const user = await upsertAuthUser(
     email,
     name,
     mode === "google" ? "google" : mode === "magic_link" ? "magic_link" : "demo"

@@ -1,27 +1,31 @@
-import { getDb } from "@/lib/db";
+import { queryOne } from "@/lib/db";
 import { ensureSeeded } from "@/lib/seed";
 import { BarChart3 } from "lucide-react";
+
+export const dynamic = "force-dynamic";
 
 export default async function RecentSalesWidgetPage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
-  ensureSeeded();
+  await ensureSeeded();
   const { id } = await params;
-  const db = getDb();
 
-  const website = db
-    .prepare("SELECT name, widget_text, widget_color FROM websites WHERE id = ?")
-    .get(id) as { name: string; widget_text: string; widget_color: string } | undefined;
+  const website = await queryOne<{ name: string; widget_text: string; widget_color: string }>(
+    "SELECT name, widget_text, widget_color FROM websites WHERE id = ?",
+    [id]
+  );
 
-  const recent = db
-    .prepare(
-      "SELECT amount, currency, processor, attributed_source, timestamp FROM payments WHERE website_id = ? ORDER BY timestamp DESC LIMIT 1"
-    )
-    .get(id) as
-    | { amount: number; currency: string; processor: string; attributed_source: string; timestamp: string }
-    | undefined;
+  const recent = await queryOne<{
+    amount: number;
+    currency: string;
+    processor: string;
+    attributed_source: string;
+    timestamp: string;
+  }>("SELECT amount, currency, processor, attributed_source, timestamp FROM payments WHERE website_id = ? ORDER BY timestamp DESC LIMIT 1", [
+    id,
+  ]);
 
   const color = website?.widget_color || "#e16540";
   const badgeText = website?.widget_text || "Powered by NaafaHisab";

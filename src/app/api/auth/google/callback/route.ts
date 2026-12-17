@@ -53,7 +53,7 @@ export async function GET(req: NextRequest) {
     }
 
     const referral = req.cookies.get("nh_ref")?.value || null;
-    const user = upsertAuthUser(profile.email, profile.name, "google", referral);
+    const user = await upsertAuthUser(profile.email, profile.name, "google", referral);
     const sessionToken = signSessionToken(user.id, {
       email: user.email,
       name: user.name,
