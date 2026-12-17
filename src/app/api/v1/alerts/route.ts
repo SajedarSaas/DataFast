@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { execute, queryAll } from "@/lib/db";
-import { getSessionUser } from "@/lib/auth";
+import { assertWebsiteOwner, getSessionUser } from "@/lib/auth";
 import { ensureSeeded } from "@/lib/seed";
 
 export async function GET(req: NextRequest) {
@@ -10,6 +10,9 @@ export async function GET(req: NextRequest) {
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const websiteId = new URL(req.url).searchParams.get("websiteId") || "ws_demo";
+  if (websiteId !== "ws_demo" && !(await assertWebsiteOwner(websiteId, user.id))) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
   const alerts = await queryAll("SELECT * FROM alerts WHERE website_id = ? ORDER BY created_at DESC", [websiteId]);
   return NextResponse.json({ alerts });
 }
@@ -23,6 +26,9 @@ export async function POST(req: NextRequest) {
   const { website_id, name, condition, channel = "slack", target } = body;
   if (!website_id || !name || !condition || !target) {
     return NextResponse.json({ error: "website_id, name, condition, and target are required" }, { status: 400 });
+  }
+  if (!(await assertWebsiteOwner(website_id, user.id))) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
   const id = `alt_${crypto.randomBytes(5).toString("hex")}`;

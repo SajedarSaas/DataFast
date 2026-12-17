@@ -157,4 +157,12 @@ export function getRequestOrigin(req: NextRequest): string {
   return new URL(req.url).origin.replace(/\/$/, "");
 }
 
+export async function assertWebsiteOwner(websiteId: string, userId: string): Promise<boolean> {
+  const row = await queryOne<{ id: string }>("SELECT id FROM websites WHERE id = ? AND user_id = ?", [
+    websiteId,
+    userId,
+  ]);
+  return Boolean(row);
+}
+
 export const SESSION_COOKIE_NAME = SESSION_COOKIE;

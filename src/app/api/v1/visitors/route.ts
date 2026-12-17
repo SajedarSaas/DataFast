@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { queryAll } from "@/lib/db";
-import { getSessionUser } from "@/lib/auth";
+import { assertWebsiteOwner, getSessionUser } from "@/lib/auth";
 import { ensureSeeded } from "@/lib/seed";
 
 export async function GET(req: NextRequest) {
@@ -12,7 +12,9 @@ export async function GET(req: NextRequest) {
 
   if (websiteId !== "ws_demo") {
     const user = await getSessionUser(req);
-    if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!user || !(await assertWebsiteOwner(websiteId, user.id))) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
   }
 
   let rows;
