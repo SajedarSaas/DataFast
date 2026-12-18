@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { execute, queryAll, queryOne } from "@/lib/db";
+import { execute, isPostgres, queryAll, queryOne } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import { ensureSeeded } from "@/lib/seed";
 
@@ -14,7 +14,22 @@ export async function GET(req: NextRequest) {
     "SELECT * FROM integrations WHERE website_id = ? ORDER BY connected_at DESC",
     [websiteId]
   );
-  return NextResponse.json({ integrations });
+
+  const env_status = {
+    neon_postgres: isPostgres(),
+    google_oauth: Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET),
+    resend_email: Boolean(process.env.RESEND_API_KEY),
+    stripe_billing: Boolean(process.env.STRIPE_SECRET_KEY && process.env.STRIPE_GROWTH_MONTHLY_PRICE_ID),
+    stripe_webhook: Boolean(process.env.STRIPE_WEBHOOK_SECRET),
+    lemonsqueezy_webhook: Boolean(process.env.LEMONSQUEEZY_WEBHOOK_SECRET),
+    polar_webhook: Boolean(process.env.POLAR_WEBHOOK_SECRET),
+    shopify_webhook: Boolean(process.env.SHOPIFY_WEBHOOK_SECRET),
+    upstash_redis: Boolean(process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN),
+    gsc_live_sync: false, // Not integrated: requires Google Search Console OAuth scope & property API
+    social_live_polling: false, // Not integrated: requires X API v2 Bearer Token & Reddit OAuth
+  };
+
+  return NextResponse.json({ integrations, env_status });
 }
 
 export async function POST(req: NextRequest) {

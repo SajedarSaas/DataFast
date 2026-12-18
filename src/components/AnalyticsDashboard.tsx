@@ -203,6 +203,11 @@ export function AnalyticsDashboard({
   const [excludedIpsText, setExcludedIpsText] = useState("");
   const [excludedPagesText, setExcludedPagesText] = useState("");
   const [settingsSavedMsg, setSettingsSavedMsg] = useState("");
+  const [envStatus, setEnvStatus] = useState<Record<string, boolean>>({});
+  const [mentionAuthor, setMentionAuthor] = useState("");
+  const [mentionPlatform, setMentionPlatform] = useState<"x" | "reddit">("x");
+  const [mentionContent, setMentionContent] = useState("");
+  const [mentionRev, setMentionRev] = useState("0");
 
   const loadAnalytics = useCallback(async () => {
     setLoading(true);
@@ -272,6 +277,7 @@ export function AnalyticsDashboard({
         .then((r) => (r.ok ? r.json() : null))
         .then((d) => {
           if (d?.integrations) setIntegrations(d.integrations);
+          if (d?.env_status) setEnvStatus(d.env_status);
         });
       fetch(`/api/v1/team?websiteId=${websiteId}`)
         .then((r) => (r.ok ? r.json() : null))
@@ -891,7 +897,12 @@ export function AnalyticsDashboard({
             {/* Social Mentions & Google Search Console Keywords */}
             <div className="grid gap-6 lg:grid-cols-2">
               <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-xs dark:border-gray-800 dark:bg-[#161e2e]">
-                <h3 className="font-bold">Social Mentions &amp; X Link Attribution</h3>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="font-bold">Social Mentions &amp; X Link Attribution</h3>
+                  <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                    Manual / Seeded (X &amp; Reddit API not connected)
+                  </span>
+                </div>
                 <div className="mt-4 space-y-3">
                   {mentions.map((m) => (
                     <div key={m.id} className="rounded-xl border border-gray-100 p-3 text-sm dark:border-gray-800">
@@ -906,10 +917,80 @@ export function AnalyticsDashboard({
                     </div>
                   ))}
                 </div>
+                {mode === "auth" && (
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      if (!mentionAuthor || !mentionContent) return;
+                      const res = await fetch("/api/v1/mentions", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                          website_id: websiteId,
+                          platform: mentionPlatform,
+                          author: mentionAuthor,
+                          content: mentionContent,
+                          url: mentionPlatform === "x" ? "https://x.com" : "https://reddit.com",
+                          attributed_visits: 1,
+                          attributed_revenue: Number(mentionRev) || 0,
+                        }),
+                      });
+                      if (res.ok) {
+                        setMentionAuthor("");
+                        setMentionContent("");
+                        setMentionRev("0");
+                        const d = await fetch(`/api/v1/mentions?websiteId=${websiteId}`).then((r) => r.json());
+                        if (d?.mentions) setMentions(d.mentions);
+                      }
+                    }}
+                    className="mt-4 space-y-2 border-t border-gray-100 pt-3 dark:border-gray-800"
+                  >
+                    <div className="text-[11px] font-semibold text-gray-500">Add Mention Manually (Alternative)</div>
+                    <div className="flex gap-2">
+                      <select
+                        value={mentionPlatform}
+                        onChange={(e) => setMentionPlatform(e.target.value as "x" | "reddit")}
+                        className="rounded-lg border border-gray-300 px-2 py-1 text-xs dark:border-gray-700 dark:bg-gray-900"
+                      >
+                        <option value="x">X</option>
+                        <option value="reddit">Reddit</option>
+                      </select>
+                      <input
+                        value={mentionAuthor}
+                        onChange={(e) => setMentionAuthor(e.target.value)}
+                        placeholder="@handle"
+                        className="w-28 rounded-lg border border-gray-300 px-2.5 py-1 text-xs dark:border-gray-700 dark:bg-gray-900"
+                      />
+                      <input
+                        type="number"
+                        value={mentionRev}
+                        onChange={(e) => setMentionRev(e.target.value)}
+                        placeholder="Rev $"
+                        className="w-20 rounded-lg border border-gray-300 px-2 py-1 text-xs dark:border-gray-700 dark:bg-gray-900"
+                      />
+                    </div>
+                    <div className="flex gap-2">
+                      <input
+                        value={mentionContent}
+                        onChange={(e) => setMentionContent(e.target.value)}
+                        placeholder="Post text or note..."
+                        className="flex-1 rounded-lg border border-gray-300 px-2.5 py-1 text-xs dark:border-gray-700 dark:bg-gray-900"
+                      />
+                      <button type="submit" className="rounded-lg bg-[#e16540] px-3 py-1 text-xs font-semibold text-white">
+                        Add
+                      </button>
+                    </div>
+                  </form>
+                )}
               </div>
 
               <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-xs dark:border-gray-800 dark:bg-[#161e2e]">
-                <h3 className="font-bold">Google Search Console Keywords</h3>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="font-bold">Google Search Console Keywords</h3>
+                  <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                    Demo Data (GSC OAuth not integrated)
+                  </span>
+                </div>
                 <div className="mt-4 space-y-2">
                   <div className="grid grid-cols-12 text-[11px] font-semibold uppercase text-gray-400">
                     <div className="col-span-6">Keyword</div>
@@ -1400,20 +1481,52 @@ export function AnalyticsDashboard({
             {/* Integrations & Alerts */}
             <div className="rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-[#161e2e]">
               <h2 className="text-lg font-bold">Payment & Search Integrations</h2>
+              <div className="mt-3 flex flex-wrap gap-1.5 text-[11px]">
+                {[
+                  { key: "neon_postgres", label: "Neon Postgres" },
+                  { key: "google_oauth", label: "Google OAuth" },
+                  { key: "resend_email", label: "Resend Email" },
+                  { key: "stripe_billing", label: "Stripe Billing" },
+                  { key: "upstash_redis", label: "Upstash Redis" },
+                ].map((item) => (
+                  <span
+                    key={item.key}
+                    className={`rounded-full px-2.5 py-0.5 font-semibold ${
+                      envStatus[item.key] ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"
+                    }`}
+                  >
+                    {item.label}: {envStatus[item.key] ? "Live" : "Fallback / Key Missing"}
+                  </span>
+                ))}
+              </div>
               <div className="mt-4 space-y-2.5">
                 {["stripe", "lemonsqueezy", "polar", "shopify", "gsc"].map((prov) => {
                   const connected = integrations.some((i) => i.provider === prov && i.status === "connected");
+                  const isGsc = prov === "gsc";
                   return (
-                    <div key={prov} className="flex items-center justify-between rounded-xl border border-gray-100 px-3.5 py-2.5 text-sm dark:border-gray-800">
-                      <span className="font-semibold capitalize">{prov === "gsc" ? "Google Search Console" : prov}</span>
-                      <button
-                        onClick={() => toggleIntegration(prov)}
-                        className={`rounded-lg px-3 py-1 text-xs font-semibold ${
-                          connected ? "bg-emerald-100 text-emerald-700" : "bg-gray-100 text-gray-600"
-                        }`}
-                      >
-                        {connected ? "Connected" : "Connect"}
-                      </button>
+                    <div key={prov} className="flex items-center justify-between gap-2 rounded-xl border border-gray-100 px-3.5 py-2.5 text-sm dark:border-gray-800">
+                      <div>
+                        <div className="font-semibold capitalize">{isGsc ? "Google Search Console" : prov}</div>
+                        <div className="text-[11px] text-gray-500">
+                          {isGsc
+                            ? "Not integrated: requires Search Console OAuth scope (shows sample keywords)"
+                            : `Webhook: /api/webhooks/${prov}`}
+                        </div>
+                      </div>
+                      {isGsc ? (
+                        <span className="rounded-lg bg-amber-100 px-2.5 py-1 text-[11px] font-semibold text-amber-800">
+                          Demo Only
+                        </span>
+                      ) : (
+                        <button
+                          onClick={() => toggleIntegration(prov)}
+                          className={`rounded-lg px-3 py-1 text-xs font-semibold ${
+                            connected ? "bg-emerald-100 text-emerald-700" : "bg-gray-100 text-gray-600"
+                          }`}
+                        >
+                          {connected ? "Webhook Active" : "Enable"}
+                        </button>
+                      )}
                     </div>
                   );
                 })}
