@@ -17,7 +17,10 @@ export function Footer() {
               Revenue-first web analytics for founders, indie hackers, and AI agents.
             </p>
             <p className="mt-4 text-xs text-gray-400">
-              © {new Date().getFullYear()} NaafaHisab. All rights reserved.
+              © {new Date().getFullYear()} NaafaHisab. All rights reserved. ·{" "}
+              <a href="https://sajedar.com" target="_blank" rel="noopener" className="hover:text-gray-700 underline-offset-4 hover:underline">
+                Part of Sajedar.com
+              </a>
             </p>
           </div>
 
