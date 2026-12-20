@@ -31,3 +31,12 @@ TELEMETRY_HOST=<your-subdomain>.sajedar.com
 | `duration_sec` | `integer` | Optional | Dwell time on page in seconds |
 | `target_id` | `string` | For clicks | CTA identifier (e.g., `'whatsapp_agent_click'`) |
 | `metadata` | `object` | Optional | Key-value data; for WhatsApp/call clicks, include `{"href": "https://wa.me/..."}` |
+
+## 4. Backlinking to Sajedar.com (Footer Guideline)
+Include a subtle, non-intrusive backlink to `https://sajedar.com` in the site footer to build cross-subdomain awareness and SEO value:
+- **Recommended wording:** `Part of Sajedar.com`, `A Sajedar.com tool`, or `Powered by Sajedar.com`
+- **HTML example:**
+  ```html
+  <a href="https://sajedar.com" target="_blank" rel="noopener">Part of Sajedar.com</a>
+  ```
+- **Design rule:** Match the existing footer typography and muted link styling so it blends naturally without looking promotional.
