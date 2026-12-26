@@ -2,14 +2,23 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "NaafaHisab — Revenue-First Web Analytics for Founders",
+  metadataBase: new URL("https://nafahisab.sajedar.com"),
+  title: {
+    default: "NaafaHisab — Revenue-First Web Analytics for Founders",
+    template: "%s | NaafaHisab",
+  },
   description:
     "Discover which marketing channels bring paying customers. Attribute revenue from Stripe, LemonSqueezy, Polar, and Shopify directly to traffic sources.",
+  alternates: {
+    canonical: "/",
+  },
   openGraph: {
+    type: "website",
+    url: "https://nafahisab.sajedar.com",
+    siteName: "NaafaHisab",
     title: "NaafaHisab — Revenue-First Web Analytics",
     description:
       "From first click to customer. Attribute revenue to traffic sources and grow your business.",
-    type: "website",
   },
   twitter: {
     card: "summary_large_image",
