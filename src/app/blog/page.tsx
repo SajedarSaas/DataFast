@@ -10,6 +10,7 @@ export const metadata: Metadata = {
     canonical: "/blog",
   },
   openGraph: {
+    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "NaafaHisab — Revenue-First Web Analytics" }],
     type: "website",
     url: "https://nafahisab.sajedar.com/blog",
     siteName: "NaafaHisab",
@@ -18,6 +19,7 @@ export const metadata: Metadata = {
       "Playbooks on revenue-first analytics, attribution, and indie SaaS growth from NaafaHisab.",
   },
   twitter: {
+    images: ["/twitter-image"],
     card: "summary_large_image",
     title: "Blog — Revenue Attribution & SaaS Growth Playbooks | NaafaHisab",
     description:

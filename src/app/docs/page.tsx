@@ -11,6 +11,7 @@ export const metadata: Metadata = {
     canonical: "/docs",
   },
   openGraph: {
+    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "NaafaHisab — Revenue-First Web Analytics" }],
     type: "article",
     url: "https://nafahisab.sajedar.com/docs",
     siteName: "NaafaHisab",
@@ -19,6 +20,7 @@ export const metadata: Metadata = {
       "Quickstart guide for the NaafaHisab tracker script, custom goals, payment attribution, REST API, CLI, and MCP server.",
   },
   twitter: {
+    images: ["/twitter-image"],
     card: "summary_large_image",
     title: "Documentation & API Reference | NaafaHisab",
     description:

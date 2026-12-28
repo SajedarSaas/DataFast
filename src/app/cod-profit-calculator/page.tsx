@@ -10,6 +10,7 @@ export const metadata: Metadata = {
     "Calculate your true e-commerce profit per Cash on Delivery order in Nepal after product cost, Pathao/NCM delivery fees, ad spend, and RTO returns.",
   alternates: { canonical: "/cod-profit-calculator" },
   openGraph: {
+    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "NaafaHisab — Revenue-First Web Analytics" }],
     type: "website",
     url: "https://nafahisab.sajedar.com/cod-profit-calculator",
     siteName: "NaafaHisab",
@@ -18,6 +19,7 @@ export const metadata: Metadata = {
       "Free calculator for Nepali e-commerce sellers to estimate net profit per COD order after COGS, courier fees, ad CPA, and RTO return rates.",
   },
   twitter: {
+    images: ["/twitter-image"],
     card: "summary_large_image",
     title: "COD Profit Calculator Nepal (With Shipping, Ad CPA & RTO) | NaafaHisab",
     description:

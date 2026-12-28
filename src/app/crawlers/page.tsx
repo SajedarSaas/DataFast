@@ -10,6 +10,7 @@ export const metadata: Metadata = {
     canonical: "/crawlers",
   },
   openGraph: {
+    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "NaafaHisab — Revenue-First Web Analytics" }],
     type: "website",
     url: "https://nafahisab.sajedar.com/crawlers",
     siteName: "NaafaHisab",
@@ -18,6 +19,7 @@ export const metadata: Metadata = {
       "Track GPTBot, ChatGPT-User, ClaudeBot, PerplexityBot, and Google-Extended requests automatically with 100K monthly detections included.",
   },
   twitter: {
+    images: ["/twitter-image"],
     card: "summary_large_image",
     title: "AI Crawler Directory — Bots Tracked Automatically | NaafaHisab",
     description:

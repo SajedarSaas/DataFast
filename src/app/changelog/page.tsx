@@ -10,6 +10,7 @@ export const metadata: Metadata = {
     canonical: "/changelog",
   },
   openGraph: {
+    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "NaafaHisab — Revenue-First Web Analytics" }],
     type: "website",
     url: "https://nafahisab.sajedar.com/changelog",
     siteName: "NaafaHisab",
@@ -18,6 +19,7 @@ export const metadata: Metadata = {
       "Latest product updates and improvements to NaafaHisab revenue-first web analytics.",
   },
   twitter: {
+    images: ["/twitter-image"],
     card: "summary_large_image",
     title: "Changelog — Latest Product Updates | NaafaHisab",
     description:

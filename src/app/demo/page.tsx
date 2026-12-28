@@ -9,6 +9,7 @@ export const metadata: Metadata = {
     canonical: "/demo",
   },
   openGraph: {
+    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "NaafaHisab — Revenue-First Web Analytics" }],
     type: "website",
     url: "https://nafahisab.sajedar.com/demo",
     siteName: "NaafaHisab",
@@ -17,6 +18,7 @@ export const metadata: Metadata = {
       "Test-drive revenue-first web analytics: channels, RPV, funnels, visitor journeys, and realtime activity.",
   },
   twitter: {
+    images: ["/twitter-image"],
     card: "summary_large_image",
     title: "Live Interactive Analytics Demo | NaafaHisab",
     description:

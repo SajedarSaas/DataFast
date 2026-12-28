@@ -11,6 +11,7 @@ export const metadata: Metadata = {
     canonical: "/pricing",
   },
   openGraph: {
+    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "NaafaHisab — Revenue-First Web Analytics" }],
     type: "website",
     url: "https://nafahisab.sajedar.com/pricing",
     siteName: "NaafaHisab",
@@ -19,6 +20,7 @@ export const metadata: Metadata = {
       "Starter from $9/mo and Growth from $19/mo. 14-day free trial with no card required and 2 months free on yearly billing.",
   },
   twitter: {
+    images: ["/twitter-image"],
     card: "summary_large_image",
     title: "Pricing — Simple, Revenue-Aligned Plans | NaafaHisab",
     description:

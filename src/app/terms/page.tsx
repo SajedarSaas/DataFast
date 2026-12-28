@@ -10,6 +10,7 @@ export const metadata: Metadata = {
     canonical: "/terms",
   },
   openGraph: {
+    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "NaafaHisab — Revenue-First Web Analytics" }],
     type: "website",
     url: "https://nafahisab.sajedar.com/terms",
     siteName: "NaafaHisab",
@@ -18,6 +19,7 @@ export const metadata: Metadata = {
       "Terms of Service for NaafaHisab revenue-first web analytics subscriptions and usage.",
   },
   twitter: {
+    images: ["/twitter-image"],
     card: "summary_large_image",
     title: "Terms of Service | NaafaHisab",
     description:

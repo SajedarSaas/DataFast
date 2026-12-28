@@ -10,6 +10,7 @@ export const metadata: Metadata = {
     "Free 13% VAT calculator for Nepal. Instantly add or remove VAT in NPR with worked billing examples.",
   alternates: { canonical: "/vat-calculator-nepal" },
   openGraph: {
+    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "NaafaHisab — Revenue-First Web Analytics" }],
     type: "website",
     url: "https://nafahisab.sajedar.com/vat-calculator-nepal",
     siteName: "NaafaHisab",
@@ -18,6 +19,7 @@ export const metadata: Metadata = {
       "Instantly add or extract 13% Nepal VAT from any NPR invoice with worked billing examples.",
   },
   twitter: {
+    images: ["/twitter-image"],
     card: "summary_large_image",
     title: "13% VAT Calculator Nepal (Inclusive & Exclusive) | NaafaHisab",
     description:
