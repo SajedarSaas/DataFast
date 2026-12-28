@@ -1,5 +1,29 @@
+import type { Metadata } from "next";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
+
+export const metadata: Metadata = {
+  title: "Privacy Policy",
+  description:
+    "How NaafaHisab handles analytics data with GDPR compliance, cookieless ephemeral visitor IDs, no device fingerprinting, and zero raw IP storage.",
+  alternates: {
+    canonical: "/privacy",
+  },
+  openGraph: {
+    type: "website",
+    url: "https://nafahisab.sajedar.com/privacy",
+    siteName: "NaafaHisab",
+    title: "Privacy Policy | NaafaHisab",
+    description:
+      "GDPR-aligned privacy policy for NaafaHisab revenue-first web analytics.",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Privacy Policy | NaafaHisab",
+    description:
+      "Learn how NaafaHisab protects visitor privacy without selling data or storing raw IP addresses.",
+  },
+};
 
 export default function PrivacyPage() {
   return (

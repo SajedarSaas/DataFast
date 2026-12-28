@@ -1,5 +1,29 @@
+import type { Metadata } from "next";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
+
+export const metadata: Metadata = {
+  title: "Blog — Revenue Attribution & SaaS Growth Playbooks",
+  description:
+    "Practical guides on revenue-first web analytics, Stripe attribution, Revenue per Visitor (RPV), cookieless tracking, and connecting analytics to AI agents via MCP.",
+  alternates: {
+    canonical: "/blog",
+  },
+  openGraph: {
+    type: "website",
+    url: "https://nafahisab.sajedar.com/blog",
+    siteName: "NaafaHisab",
+    title: "Blog — Revenue Attribution & SaaS Growth Playbooks | NaafaHisab",
+    description:
+      "Playbooks on revenue-first analytics, attribution, and indie SaaS growth from NaafaHisab.",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Blog — Revenue Attribution & SaaS Growth Playbooks | NaafaHisab",
+    description:
+      "Playbooks on revenue-first analytics, attribution, and indie SaaS growth.",
+  },
+};
 
 const POSTS = [
   {
@@ -20,8 +44,31 @@ const POSTS = [
 ];
 
 export default function BlogPage() {
+  const breadcrumb = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      {
+        "@type": "ListItem",
+        position: 1,
+        name: "Home",
+        item: "https://nafahisab.sajedar.com/",
+      },
+      {
+        "@type": "ListItem",
+        position: 2,
+        name: "Blog",
+        item: "https://nafahisab.sajedar.com/blog",
+      },
+    ],
+  };
+
   return (
     <div className="min-h-screen bg-white text-gray-900">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumb) }}
+      />
       <Navbar />
       <main className="mx-auto max-w-4xl px-4 py-14 sm:px-6">
         <h1 className="text-4xl font-extrabold tracking-tight">NaafaHisab Blog</h1>

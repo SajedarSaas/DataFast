@@ -5,7 +5,7 @@ export function Footer() {
   return (
     <footer className="border-t border-gray-200 bg-gray-50/70">
       <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
-        <div className="grid grid-cols-2 gap-8 md:grid-cols-4">
+        <div className="grid grid-cols-2 gap-8 md:grid-cols-5">
           <div className="col-span-2 md:col-span-1">
             <Link href="/" className="flex items-center gap-2 font-bold text-gray-900">
               <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#e16540] text-white">
@@ -42,6 +42,14 @@ export function Footer() {
               <li><Link href="/docs#mcp" className="hover:text-gray-900">MCP & CLI</Link></li>
               <li><Link href="/crawlers" className="hover:text-gray-900">AI Crawlers</Link></li>
               <li><Link href="/llms.txt" className="hover:text-gray-900">llms.txt</Link></li>
+            </ul>
+          </div>
+
+          <div>
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-gray-900">Free Tools</h3>
+            <ul className="mt-3 space-y-2 text-sm text-gray-600">
+              <li><Link href="/cod-profit-calculator" className="hover:text-gray-900">COD Profit Calculator</Link></li>
+              <li><Link href="/vat-calculator-nepal" className="hover:text-gray-900">VAT Calculator Nepal</Link></li>
             </ul>
           </div>
 

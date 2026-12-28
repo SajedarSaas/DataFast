@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const baseUrl = "https://nafahisab.sajedar.com";
-  const now = new Date();
+  const lastModified = new Date("2026-12-28");
 
   const routes: Array<{ path: string; priority: number; freq: "weekly" | "monthly" | "yearly" }> = [
     { path: "", priority: 1, freq: "weekly" },
@@ -22,7 +22,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
 
   return routes.map((r) => ({
     url: `${baseUrl}${r.path}`,
-    lastModified: now,
+    lastModified,
     changeFrequency: r.freq,
     priority: r.priority,
   }));

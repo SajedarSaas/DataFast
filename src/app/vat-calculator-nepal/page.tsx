@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import VatCalculatorClient from "@/components/VatCalculatorClient";
@@ -8,6 +9,20 @@ export const metadata: Metadata = {
   description:
     "Free 13% VAT calculator for Nepal. Instantly add or remove VAT in NPR with worked billing examples.",
   alternates: { canonical: "/vat-calculator-nepal" },
+  openGraph: {
+    type: "website",
+    url: "https://nafahisab.sajedar.com/vat-calculator-nepal",
+    siteName: "NaafaHisab",
+    title: "13% VAT Calculator Nepal (Inclusive & Exclusive) | NaafaHisab",
+    description:
+      "Instantly add or extract 13% Nepal VAT from any NPR invoice with worked billing examples.",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "13% VAT Calculator Nepal (Inclusive & Exclusive) | NaafaHisab",
+    description:
+      "Free 13% VAT calculator for Nepal. Add or remove VAT in NPR instantly.",
+  },
 };
 
 const FAQS = [
@@ -22,25 +37,48 @@ const FAQS = [
 ];
 
 export default function VatCalculatorNepalPage() {
-  const schema = [
-    {
-      "@context": "https://schema.org",
-      "@type": "WebApplication",
-      name: "13% VAT Calculator Nepal",
-      url: "https://nafahisab.sajedar.com/vat-calculator-nepal",
-      applicationCategory: "FinanceApplication",
-      operatingSystem: "Web",
-    },
-    {
-      "@context": "https://schema.org",
-      "@type": "FAQPage",
-      mainEntity: FAQS.map((f) => ({
-        "@type": "Question",
-        name: f.q,
-        acceptedAnswer: { "@type": "Answer", text: f.a },
-      })),
-    },
-  ];
+  const schema = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebApplication",
+        name: "13% VAT Calculator Nepal",
+        url: "https://nafahisab.sajedar.com/vat-calculator-nepal",
+        applicationCategory: "FinanceApplication",
+        operatingSystem: "Web",
+        offers: {
+          "@type": "Offer",
+          price: "0",
+          priceCurrency: "NPR",
+        },
+      },
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          {
+            "@type": "ListItem",
+            position: 1,
+            name: "Home",
+            item: "https://nafahisab.sajedar.com/",
+          },
+          {
+            "@type": "ListItem",
+            position: 2,
+            name: "13% VAT Calculator Nepal",
+            item: "https://nafahisab.sajedar.com/vat-calculator-nepal",
+          },
+        ],
+      },
+      {
+        "@type": "FAQPage",
+        mainEntity: FAQS.map((f) => ({
+          "@type": "Question",
+          name: f.q,
+          acceptedAnswer: { "@type": "Answer", text: f.a },
+        })),
+      },
+    ],
+  };
 
   return (
     <div className="min-h-screen bg-white text-gray-900">
@@ -78,6 +116,40 @@ export default function VatCalculatorNepalPage() {
               <p className="mt-1 text-sm text-gray-600">{f.a}</p>
             </div>
           ))}
+        </section>
+
+        <section className="mt-10 rounded-2xl border border-[#e78468]/30 bg-[#fdf1ed]/60 p-6">
+          <h2 className="text-lg font-bold text-gray-900">
+            Track your real ad CPA &amp; revenue automatically
+          </h2>
+          <p className="mt-2 text-sm text-gray-600">
+            Selling online in Nepal? Estimate your net order margins after shipping, ad spend, and RTO using our{" "}
+            <Link
+              href="/cod-profit-calculator"
+              className="font-semibold text-[#e16540] underline underline-offset-2 hover:text-[#d25530]"
+            >
+              COD Profit Calculator Nepal
+            </Link>{" "}
+            — or attribute every sale back to its exact marketing channel automatically with{" "}
+            <Link href="/" className="font-semibold text-[#e16540] underline underline-offset-2 hover:text-[#d25530]">
+              NaafaHisab
+            </Link>
+            .
+          </p>
+          <div className="mt-4 flex flex-wrap gap-3">
+            <Link
+              href="/pricing"
+              className="inline-flex items-center rounded-xl bg-[#e16540] px-4 py-2 text-sm font-semibold text-white hover:bg-[#d25530]"
+            >
+              See NaafaHisab pricing
+            </Link>
+            <Link
+              href="/cod-profit-calculator"
+              className="inline-flex items-center rounded-xl border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-800 hover:bg-gray-50"
+            >
+              Open COD Profit Calculator
+            </Link>
+          </div>
         </section>
       </main>
       <Footer />

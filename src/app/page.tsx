@@ -1,8 +1,34 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { PricingSection } from "@/components/PricingSection";
 import { LandingInteractiveDemo } from "@/components/LandingInteractiveDemo";
+
+export const metadata: Metadata = {
+  title: {
+    absolute: "NaafaHisab — Revenue-First Web Analytics for Founders",
+  },
+  description:
+    "Discover which marketing channels bring paying customers. Attribute revenue from Stripe, LemonSqueezy, Polar, and Shopify directly to traffic sources with a <5KB script, REST API, and MCP server.",
+  alternates: {
+    canonical: "/",
+  },
+  openGraph: {
+    type: "website",
+    url: "https://nafahisab.sajedar.com",
+    siteName: "NaafaHisab",
+    title: "NaafaHisab — Revenue-First Web Analytics for Founders",
+    description:
+      "Stop drowning in vanity metrics. Attribute every Stripe, LemonSqueezy, Polar, and Shopify payment back to the exact traffic source that drove it.",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "NaafaHisab — Revenue-First Web Analytics for Founders",
+    description:
+      "Discover which marketing channels bring paying customers. Revenue-first analytics with REST API, CLI, and MCP server.",
+  },
+};
 import {
   ArrowRight,
   CheckCircle2,
@@ -58,8 +84,96 @@ const FAQS = [
 ];
 
 export default function HomePage() {
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Organization",
+        "@id": "https://nafahisab.sajedar.com/#organization",
+        name: "NaafaHisab",
+        url: "https://nafahisab.sajedar.com",
+        logo: "https://nafahisab.sajedar.com/icon.svg",
+        parentOrganization: {
+          "@type": "Organization",
+          name: "Sajedar.com",
+          url: "https://sajedar.com",
+        },
+      },
+      {
+        "@type": "WebSite",
+        "@id": "https://nafahisab.sajedar.com/#website",
+        url: "https://nafahisab.sajedar.com",
+        name: "NaafaHisab",
+        description:
+          "Revenue-first web analytics for founders, indie hackers, SaaS teams, and AI agents.",
+        publisher: {
+          "@id": "https://nafahisab.sajedar.com/#organization",
+        },
+      },
+      {
+        "@type": "SoftwareApplication",
+        "@id": "https://nafahisab.sajedar.com/#software",
+        name: "NaafaHisab",
+        url: "https://nafahisab.sajedar.com",
+        applicationCategory: "BusinessApplication",
+        operatingSystem: "Web",
+        description:
+          "Revenue-first web analytics attributing Stripe, LemonSqueezy, Polar, and Shopify payments directly to traffic sources, with cookieless mode, AI bot tracking, REST API, CLI, and MCP server.",
+        publisher: {
+          "@id": "https://nafahisab.sajedar.com/#organization",
+        },
+        offers: [
+          {
+            "@type": "Offer",
+            name: "Starter",
+            price: "9",
+            priceCurrency: "USD",
+            url: "https://nafahisab.sajedar.com/pricing",
+            priceSpecification: {
+              "@type": "UnitPriceSpecification",
+              price: "9",
+              priceCurrency: "USD",
+              billingDuration: 1,
+              unitText: "MONTH",
+            },
+          },
+          {
+            "@type": "Offer",
+            name: "Growth",
+            price: "19",
+            priceCurrency: "USD",
+            url: "https://nafahisab.sajedar.com/pricing",
+            priceSpecification: {
+              "@type": "UnitPriceSpecification",
+              price: "19",
+              priceCurrency: "USD",
+              billingDuration: 1,
+              unitText: "MONTH",
+            },
+          },
+        ],
+      },
+      {
+        "@type": "FAQPage",
+        "@id": "https://nafahisab.sajedar.com/#faq",
+        mainEntity: FAQS.map((item) => ({
+          "@type": "Question",
+          name: item.q,
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: item.a,
+          },
+        })),
+      },
+    ],
+  };
+
   return (
     <div className="min-h-screen bg-white text-gray-900">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
       <Navbar />
 
       {/* Hero Section */}

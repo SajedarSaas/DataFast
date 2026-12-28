@@ -1,5 +1,29 @@
+import type { Metadata } from "next";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
+
+export const metadata: Metadata = {
+  title: "AI Crawler Directory — Bots Tracked Automatically",
+  description:
+    "Every NaafaHisab plan includes 100K monthly AI bot request detections. See the full list of tracked AI crawlers including GPTBot, ChatGPT-User, ClaudeBot, PerplexityBot, and Google-Extended.",
+  alternates: {
+    canonical: "/crawlers",
+  },
+  openGraph: {
+    type: "website",
+    url: "https://nafahisab.sajedar.com/crawlers",
+    siteName: "NaafaHisab",
+    title: "AI Crawler Directory — Bots Tracked Automatically | NaafaHisab",
+    description:
+      "Track GPTBot, ChatGPT-User, ClaudeBot, PerplexityBot, and Google-Extended requests automatically with 100K monthly detections included.",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "AI Crawler Directory — Bots Tracked Automatically | NaafaHisab",
+    description:
+      "See which AI crawlers NaafaHisab detects automatically with 100K monthly requests included.",
+  },
+};
 
 const CRAWLERS = [
   { name: "GPTBot", owner: "OpenAI", purpose: "Model training & ChatGPT Search indexing" },
@@ -10,8 +34,31 @@ const CRAWLERS = [
 ];
 
 export default function CrawlersPage() {
+  const breadcrumb = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      {
+        "@type": "ListItem",
+        position: 1,
+        name: "Home",
+        item: "https://nafahisab.sajedar.com/",
+      },
+      {
+        "@type": "ListItem",
+        position: 2,
+        name: "AI Crawlers",
+        item: "https://nafahisab.sajedar.com/crawlers",
+      },
+    ],
+  };
+
   return (
     <div className="min-h-screen bg-white text-gray-900">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumb) }}
+      />
       <Navbar />
       <main className="mx-auto max-w-4xl px-4 py-14 sm:px-6">
         <h1 className="text-4xl font-extrabold">AI Crawler Directory</h1>

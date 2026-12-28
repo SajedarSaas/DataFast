@@ -1,5 +1,29 @@
+import type { Metadata } from "next";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
+
+export const metadata: Metadata = {
+  title: "Changelog — Latest Product Updates",
+  description:
+    "Track new features and improvements in NaafaHisab, including MCP server & CLI for AI agents, cookieless tracking, AI bot request detection, and pinned reporting periods.",
+  alternates: {
+    canonical: "/changelog",
+  },
+  openGraph: {
+    type: "website",
+    url: "https://nafahisab.sajedar.com/changelog",
+    siteName: "NaafaHisab",
+    title: "Changelog — Latest Product Updates | NaafaHisab",
+    description:
+      "Latest product updates and improvements to NaafaHisab revenue-first web analytics.",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Changelog — Latest Product Updates | NaafaHisab",
+    description:
+      "Latest product updates and improvements to NaafaHisab.",
+  },
+};
 
 const RELEASES = [
   {
@@ -23,8 +47,31 @@ const RELEASES = [
 ];
 
 export default function ChangelogPage() {
+  const breadcrumb = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      {
+        "@type": "ListItem",
+        position: 1,
+        name: "Home",
+        item: "https://nafahisab.sajedar.com/",
+      },
+      {
+        "@type": "ListItem",
+        position: 2,
+        name: "Changelog",
+        item: "https://nafahisab.sajedar.com/changelog",
+      },
+    ],
+  };
+
   return (
     <div className="min-h-screen bg-white text-gray-900">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumb) }}
+      />
       <Navbar />
       <main className="mx-auto max-w-3xl px-4 py-14 sm:px-6">
         <h1 className="text-4xl font-extrabold tracking-tight">Changelog</h1>

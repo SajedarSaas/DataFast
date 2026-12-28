@@ -1,17 +1,35 @@
 # NaafaHisab — Revenue-First Web Analytics
 
-> NaafaHisab helps solo founders, indie hackers, SaaS teams, and AI agents answer one question: "Which marketing channels bring paying customers?"
+> NaafaHisab (part of Sajedar.com) helps solo founders, indie hackers, SaaS teams, Nepali e-commerce brands, and AI agents answer one question: "Which marketing channels bring paying customers?"
 
 ## Key URLs
-- Landing page: /
-- Live Interactive Demo: /demo
-- Pricing: /pricing
-- Documentation & API Reference: /docs
-- AI Crawler Directory: /crawlers
-- Changelog: /changelog
+- Home / Landing Page: https://nafahisab.sajedar.com/
+- Live Interactive Demo: https://nafahisab.sajedar.com/demo
+- Pricing: https://nafahisab.sajedar.com/pricing
+- Documentation & API Reference: https://nafahisab.sajedar.com/docs
+- OpenAPI 3.1 Specification: https://nafahisab.sajedar.com/api/openapi.json
+- Blog & Playbooks: https://nafahisab.sajedar.com/blog
+- AI Crawler Directory: https://nafahisab.sajedar.com/crawlers
+- Changelog: https://nafahisab.sajedar.com/changelog
+- Affiliate Program (50% recurring for 12 months): https://nafahisab.sajedar.com/affiliates
+
+## Free Tools (Nepal E-Commerce & Billing)
+- 13% VAT Calculator Nepal (Inclusive & Exclusive): https://nafahisab.sajedar.com/vat-calculator-nepal
+- COD Profit Calculator Nepal (Shipping, Ad CPA & RTO): https://nafahisab.sajedar.com/cod-profit-calculator
+
+## Legal & Compliance
+- Privacy Policy: https://nafahisab.sajedar.com/privacy
+- Terms of Service: https://nafahisab.sajedar.com/terms
+- GDPR Data Processing Agreement (DPA): https://nafahisab.sajedar.com/dpa
+
+## Pricing (14-Day Free Trial, No Credit Card Required)
+- Starter: $9/month (10k monthly events, scales by volume; 1 website, 1 team member, 3 years retention, 100K AI bot requests included, REST API, CLI & MCP server)
+- Growth: $19/month (10k monthly events, scales up to 10M+; up to 30 websites, up to 30 team members, 5+ years retention, 100K AI bot requests included, social mentions & opportunity insights, REST API, CLI & MCP server)
+- Yearly billing includes 2 months free.
 
 ## Core Capabilities
-- Lightweight <5KB tracking script (cookie-based and cookieless modes)
-- Revenue attribution linking Stripe, LemonSqueezy, Polar, and Shopify payments to first/last touch traffic sources
-- Custom goals, multi-step funnels, visitor journeys, and automated opportunity insights
-- Full REST API, Node CLI (`naafahisab`), and MCP Server for AI agents (Cursor, Claude Code, Codex, ChatGPT, Gemini, Grok)
+- Lightweight <5KB tracking script (`https://nafahisab.sajedar.com/tracker.js`) with cookie-based and cookieless GDPR modes
+- Revenue attribution linking Stripe, LemonSqueezy, Polar, and Shopify payments to first/last touch traffic sources and Revenue per Visitor (RPV)
+- Automatic AI bot tracking (100K monthly requests included): GPTBot, ChatGPT-User, ClaudeBot, PerplexityBot, and Google-Extended
+- Custom goals, multi-step conversion funnels, realtime visitor journeys, and "Likely to Buy" behavioral scoring
+- Full REST API, OpenAPI 3.1 spec, Node CLI (`naafahisab`), and MCP Server for AI agents (Cursor, Claude Code, Codex, ChatGPT, Gemini, Grok)

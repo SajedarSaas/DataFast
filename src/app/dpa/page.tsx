@@ -1,5 +1,29 @@
+import type { Metadata } from "next";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
+
+export const metadata: Metadata = {
+  title: "Data Processing Agreement (GDPR DPA)",
+  description:
+    "NaafaHisab GDPR Article 28 Data Processing Agreement detailing roles as Data Processor for web analytics and revenue attribution events.",
+  alternates: {
+    canonical: "/dpa",
+  },
+  openGraph: {
+    type: "website",
+    url: "https://nafahisab.sajedar.com/dpa",
+    siteName: "NaafaHisab",
+    title: "Data Processing Agreement (GDPR DPA) | NaafaHisab",
+    description:
+      "Article 28 GDPR Data Processing Agreement for NaafaHisab customers.",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Data Processing Agreement (GDPR DPA) | NaafaHisab",
+    description:
+      "GDPR Article 28 Data Processing Agreement for NaafaHisab web analytics.",
+  },
+};
 
 export default function DpaPage() {
   return (

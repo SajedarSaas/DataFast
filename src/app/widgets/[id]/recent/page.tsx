@@ -1,8 +1,17 @@
+import type { Metadata } from "next";
 import { queryOne } from "@/lib/db";
 import { ensureSeeded } from "@/lib/seed";
 import { BarChart3 } from "lucide-react";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Live Revenue Widget",
+  robots: {
+    index: false,
+    follow: false,
+  },
+};
 
 export default async function RecentSalesWidgetPage({
   params,

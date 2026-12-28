@@ -8,22 +8,46 @@ export const metadata: Metadata = {
     template: "%s | NaafaHisab",
   },
   description:
-    "Discover which marketing channels bring paying customers. Attribute revenue from Stripe, LemonSqueezy, Polar, and Shopify directly to traffic sources.",
-  alternates: {
-    canonical: "/",
-  },
+    "Discover which marketing channels bring paying customers. Attribute revenue from Stripe, LemonSqueezy, Polar, and Shopify directly to traffic sources with a <5KB privacy-first script, REST API, and MCP server.",
+  keywords: [
+    "revenue attribution",
+    "web analytics",
+    "SaaS analytics",
+    "Stripe analytics",
+    "cookieless analytics",
+    "revenue per visitor",
+    "MCP analytics server",
+    "Nepal VAT calculator",
+    "COD profit calculator Nepal",
+    "NaafaHisab",
+  ],
+  authors: [{ name: "NaafaHisab", url: "https://nafahisab.sajedar.com" }],
+  creator: "NaafaHisab",
+  publisher: "Sajedar.com",
   openGraph: {
     type: "website",
-    url: "https://nafahisab.sajedar.com",
+    locale: "en_US",
     siteName: "NaafaHisab",
-    title: "NaafaHisab — Revenue-First Web Analytics",
+    title: "NaafaHisab — Revenue-First Web Analytics for Founders",
     description:
-      "From first click to customer. Attribute revenue to traffic sources and grow your business.",
+      "From first click to customer. Attribute revenue from Stripe, LemonSqueezy, Polar, and Shopify directly to traffic sources.",
   },
   twitter: {
     card: "summary_large_image",
-    title: "NaafaHisab — Revenue-First Web Analytics",
-    description: "Answer which marketing channels bring paying customers.",
+    title: "NaafaHisab — Revenue-First Web Analytics for Founders",
+    description:
+      "Answer which marketing channels bring paying customers with revenue-first web analytics.",
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+      "max-video-preview": -1,
+    },
   },
 };
 
