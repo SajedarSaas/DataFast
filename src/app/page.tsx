@@ -95,8 +95,9 @@ export default function HomePage() {
         logo: "https://nafahisab.sajedar.com/icon.svg",
         parentOrganization: {
           "@type": "Organization",
-          name: "Sajedar.com",
-          url: "https://sajedar.com",
+          "@id": "https://www.sajedar.com/#organization",
+          name: "Sajedar",
+          url: "https://www.sajedar.com",
         },
       },
       {
