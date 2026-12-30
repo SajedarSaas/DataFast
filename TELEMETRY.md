@@ -4,7 +4,7 @@
 Add these to your `.env` (or Vercel deployment environment):
 
 ```env
-TELEMETRY_URL=https://sajedar.com/api/telemetry/ingest
+TELEMETRY_URL=https://seo.153.76.249.224.sslip.io/api/telemetry/ingest
 TELEMETRY_SECRET=2c907d5bbed18cbc3349f71de77807ae33f88a56bf83037baa74498fee8c6618
 TELEMETRY_HOST=<your-subdomain>.sajedar.com
 ```
@@ -13,7 +13,7 @@ TELEMETRY_HOST=<your-subdomain>.sajedar.com
 
 ## 2. API Endpoint & Authentication
 - **Method:** `POST`
-- **URL:** `https://sajedar.com/api/telemetry/ingest`
+- **URL:** `https://seo.153.76.249.224.sslip.io/api/telemetry/ingest`
 - **Headers:**
   - `Content-Type: application/json`
   - `X-Telemetry-Secret: 2c907d5bbed18cbc3349f71de77807ae33f88a56bf83037baa74498fee8c6618`
